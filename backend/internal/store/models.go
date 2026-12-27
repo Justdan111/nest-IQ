@@ -11,6 +11,18 @@ import (
 	"uuid"
 )
 
+type Command struct {
+	ID             uuid.UUID
+	DeviceID       uuid.UUID
+	UserID         uuid.UUID
+	IdempotencyKey string
+	Payload        json.RawMessage
+	Status         string
+	Error          *string
+	CreatedAt      time.Time
+	FinishedAt     *time.Time
+}
+
 type Connection struct {
 	ID        uuid.UUID
 	HomeID    uuid.UUID
@@ -31,6 +43,7 @@ type Device struct {
 	Online       bool
 	LastSeenAt   *time.Time
 	CreatedAt    time.Time
+	Version      int64
 }
 
 type Home struct {

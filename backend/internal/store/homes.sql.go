@@ -86,3 +86,82 @@ func (q *Queries) CreateHome(ctx context.Context, arg CreateHomeParams) (uuid.UU
 	err := row.Scan(&id)
 	return id, err
 }
+
+const isHomeMember = `-- name: IsHomeMember :one
+SELECT EXISTS (SELECT 1 FROM home_members WHERE home_id = $1 AND user_id = $2)
+`
+
+type IsHomeMemberParams struct {
+	HomeID uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) IsHomeMember(ctx context.Context, arg IsHomeMemberParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isHomeMember, arg.HomeID, arg.UserID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const listHomeMemberIDs = `-- name: ListHomeMemberIDs :many
+SELECT user_id FROM home_members WHERE home_id = $1
+`
+
+func (q *Queries) ListHomeMemberIDs(ctx context.Context, homeID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listHomeMemberIDs, homeID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listHomes = `-- name: ListHomes :many
+SELECT h.id, h.name, h.timezone, m.role
+FROM homes h JOIN home_members m ON m.home_id = h.id
+WHERE m.user_id = $1
+ORDER BY h.id
+`
+
+type ListHomesRow struct {
+	ID       uuid.UUID
+	Name     string
+	Timezone string
+	Role     string
+}
+
+func (q *Queries) ListHomes(ctx context.Context, userID uuid.UUID) ([]ListHomesRow, error) {
+	rows, err := q.db.Query(ctx, listHomes, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListHomesRow
+	for rows.Next() {
+		var i ListHomesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Timezone,
+			&i.Role,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

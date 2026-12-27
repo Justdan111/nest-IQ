@@ -5,12 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+
+	"nestiq/backend/internal/provider"
 )
 
 type Config struct {
 	Port        int
 	DatabaseURL string
 	JWTSecret   string
+	SimMode     provider.SimMode
 }
 
 // Load takes a lookup function instead of calling os.Getenv itself, so tests
@@ -30,6 +33,13 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("PORT must be a number from 1 to 65535, got %q", value)
 		}
 		cfg.Port = port
+	}
+	cfg.SimMode = provider.SimNormal
+	if value := getenv("SIM_MODE"); value != "" {
+		cfg.SimMode = provider.SimMode(value)
+	}
+	if !cfg.SimMode.Valid() {
+		return Config{}, fmt.Errorf("SIM_MODE must be normal, silent or offline, got %q", cfg.SimMode)
 	}
 	return cfg, nil
 }

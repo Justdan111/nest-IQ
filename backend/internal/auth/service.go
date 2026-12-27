@@ -3,6 +3,7 @@ package auth
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"nestiq/backend/internal/provider"
 	"nestiq/backend/internal/store"
 )
 
@@ -40,15 +42,17 @@ type Service struct {
 	queries *store.Queries
 	tokens  *Tokens
 	hasher  *hasher
-	now     func() time.Time // replaced in tests
+	// onRevoked is told when a sign-in ends, so its live connection can too.
+	onRevoked func(sessionID uuid.UUID)
+	now       func() time.Time // replaced in tests
 }
 
-func NewService(pool *pgxpool.Pool, tokens *Tokens) (*Service, error) {
+func NewService(pool *pgxpool.Pool, tokens *Tokens, onRevoked func(sessionID uuid.UUID)) (*Service, error) {
 	hasher, err := newHasher()
 	if err != nil {
 		return nil, fmt.Errorf("prepare password hashing: %w", err)
 	}
-	return &Service{pool: pool, queries: store.New(pool), tokens: tokens, hasher: hasher, now: time.Now}, nil
+	return &Service{pool: pool, queries: store.New(pool), tokens: tokens, hasher: hasher, onRevoked: onRevoked, now: time.Now}, nil
 }
 
 // Register creates the user, a starter home and the first session together:
@@ -99,15 +103,27 @@ func createStarterHome(ctx context.Context, q *store.Queries, userID uuid.UUID) 
 	if err != nil {
 		return err
 	}
-	return q.CreateDevice(ctx, store.CreateDeviceParams{
-		HomeID:       homeID,
-		ConnectionID: connectionID,
-		ExternalID:   "light-1",
-		Type:         "light",
-		Name:         "Lamp",
-		Capabilities: []byte(`["power"]`),
-		State:        []byte(`{"power":false}`),
-	})
+	devices, err := provider.NewSim(provider.SimNormal).Discover(ctx)
+	if err != nil {
+		return err
+	}
+	for _, d := range devices {
+		capabilities, err := json.Marshal(d.Capabilities)
+		if err != nil {
+			return err
+		}
+		state, err := json.Marshal(d.State)
+		if err != nil {
+			return err
+		}
+		if err := q.CreateDevice(ctx, store.CreateDeviceParams{
+			HomeID: homeID, ConnectionID: connectionID, ExternalID: d.ExternalID,
+			Type: d.Type, Name: d.Name, Capabilities: capabilities, State: state,
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Service) Login(ctx context.Context, email, password string) (Session, error) {
@@ -145,9 +161,30 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Session, er
 		return Session{}, fmt.Errorf("refresh: %w", err)
 	}
 	if !valid {
+		s.disconnectIfRevoked(ctx, refreshToken)
 		return Session{}, ErrInvalidSession
 	}
 	return session, nil
+}
+
+// disconnectIfRevoked runs after the transaction, once other connections can
+// see that the sign-in has ended.
+func (s *Service) disconnectIfRevoked(ctx context.Context, refreshToken string) {
+	// Carry on even if the phone has already hung up.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	familyID, err := s.queries.GetRefreshTokenFamily(ctx, hashRefreshToken(refreshToken))
+	if err != nil {
+		return // an unknown token has no connection to end
+	}
+	if active, err := s.SessionActive(ctx, familyID); err == nil && !active {
+		s.onRevoked(familyID)
+	}
+}
+
+// SessionActive reports whether a sign-in has not been signed out or revoked.
+func (s *Service) SessionActive(ctx context.Context, sessionID uuid.UUID) (bool, error) {
+	return s.queries.IsSessionActive(ctx, sessionID)
 }
 
 // rotate must run in a transaction. A refused token is reported as valid=false
@@ -183,7 +220,7 @@ func (s *Service) rotate(ctx context.Context, q *store.Queries, refreshToken str
 
 // Logout revokes one sign-in. An unknown token is not an error.
 func (s *Service) Logout(ctx context.Context, refreshToken string) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
 		familyID, found, err := lockFamily(ctx, q, refreshToken)
 		if err != nil || !found {
@@ -191,6 +228,11 @@ func (s *Service) Logout(ctx context.Context, refreshToken string) error {
 		}
 		return q.RevokeRefreshTokenFamily(ctx, familyID)
 	})
+	if err != nil {
+		return fmt.Errorf("logout: %w", err)
+	}
+	s.disconnectIfRevoked(ctx, refreshToken)
+	return nil
 }
 
 // lockFamily finds which sign-in a token belongs to and makes other changes to

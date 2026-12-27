@@ -8,6 +8,7 @@ sql:
         package: store
         out: internal/store
         sql_package: pgx/v5
+        emit_pointers_for_null_types: true
         # Plain Go types instead of pgtype wrappers.
         overrides:
           - db_type: uuid

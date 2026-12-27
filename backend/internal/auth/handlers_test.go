@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -27,7 +28,7 @@ type api struct {
 func newAPI(t *testing.T) *api {
 	pool := testdb.New(t)
 	tokens := NewTokens(testSecret)
-	service, err := NewService(pool, tokens)
+	service, err := NewService(pool, tokens, func(uuid.UUID) {})
 	if err != nil {
 		t.Fatal(err)
 	}

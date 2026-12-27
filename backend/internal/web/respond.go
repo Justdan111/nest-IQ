@@ -3,6 +3,7 @@ package web
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 )
 
@@ -31,4 +32,16 @@ func Error(w http.ResponseWriter, status int, code, message string) {
 // InvalidField tells the app which input to highlight.
 func InvalidField(w http.ResponseWriter, field, message string) {
 	JSON(w, http.StatusBadRequest, errorResponse{errorDetail{Code: "invalid_input", Message: message, Field: field}})
+}
+
+// NotFound is also the reply for things that belong to someone else, so ids
+// cannot be tested to see which exist.
+func NotFound(w http.ResponseWriter) {
+	Error(w, http.StatusNotFound, "not_found", "Not found.")
+}
+
+// Internal logs the cause and tells the caller nothing about it.
+func Internal(w http.ResponseWriter, r *http.Request, logger *slog.Logger, err error) {
+	logger.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "error", err)
+	Error(w, http.StatusInternalServerError, "internal", "Something went wrong.")
 }

@@ -31,3 +31,6 @@ UPDATE refresh_tokens SET used_at = now() WHERE id = $1;
 -- name: RevokeRefreshTokenFamily :exec
 UPDATE refresh_tokens SET revoked_at = now()
 WHERE family_id = $1 AND revoked_at IS NULL;
+
+-- name: IsSessionActive :one
+SELECT EXISTS (SELECT 1 FROM refresh_tokens WHERE family_id = $1 AND revoked_at IS NULL);

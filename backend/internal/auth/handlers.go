@@ -82,7 +82,7 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		h.internal(w, r, err)
+		web.Internal(w, r, h.logger, err)
 		return
 	}
 	web.JSON(w, http.StatusCreated, session)
@@ -117,7 +117,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		h.internal(w, r, err)
+		web.Internal(w, r, h.logger, err)
 		return
 	}
 	h.byEmailAndIP.Reset(sender)
@@ -135,7 +135,7 @@ func (h *Handler) refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		h.internal(w, r, err)
+		web.Internal(w, r, h.logger, err)
 		return
 	}
 	web.JSON(w, http.StatusOK, session)
@@ -147,7 +147,7 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.service.Logout(r.Context(), token); err != nil {
-		h.internal(w, r, err)
+		web.Internal(w, r, h.logger, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -160,7 +160,7 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		h.internal(w, r, err)
+		web.Internal(w, r, h.logger, err)
 		return
 	}
 	web.JSON(w, http.StatusOK, user)
@@ -174,11 +174,6 @@ func (h *Handler) limitByIP(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-func (h *Handler) internal(w http.ResponseWriter, r *http.Request, err error) {
-	h.logger.ErrorContext(r.Context(), "auth request failed", "path", r.URL.Path, "error", err)
-	web.Error(w, http.StatusInternalServerError, "internal", "Something went wrong.")
 }
 
 func decodeRefreshToken(w http.ResponseWriter, r *http.Request) (string, bool) {

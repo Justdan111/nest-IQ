@@ -51,3 +51,17 @@ func TestLoadRejectsBadSettings(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadSimMode(t *testing.T) {
+	values := map[string]string{"DATABASE_URL": testURL, "JWT_SECRET": testSecret}
+	for value, want := range map[string]string{"": "normal", "silent": "silent", "offline": "offline"} {
+		values["SIM_MODE"] = value
+		if cfg, err := Load(env(values)); err != nil || string(cfg.SimMode) != want {
+			t.Errorf("%q: got %q, %v", value, cfg.SimMode, err)
+		}
+	}
+	values["SIM_MODE"] = "broken"
+	if _, err := Load(env(values)); err == nil {
+		t.Error("an unknown mode was accepted")
+	}
+}

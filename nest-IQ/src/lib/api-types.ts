@@ -129,6 +129,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/homes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The homes the caller belongs to. */
+        get: operations["listHomes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/homes/{homeId}/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The devices in a home. */
+        get: operations["listDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/devices/{deviceId}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a device to change.
+         * @description Replies before the device has acted. The outcome arrives over the WebSocket as `command.result`, within about 5 seconds. Commands to one device run in the order they arrive.
+         */
+        post: operations["sendCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ws": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live updates over a WebSocket.
+         * @description Send `ClientAuth` as the first message within 5 seconds. The server then sends `LiveEvent` messages, starting with `ready`. Fetch the devices after `ready`, so nothing is missed in between. The server closes with code 4401 when the token is invalid, expired or signed out: refresh the session, then reconnect.
+         */
+        get: operations["openLiveUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -138,6 +212,82 @@ export interface components {
             id: string;
             name: string;
             email: string;
+        };
+        Home: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            timezone: string;
+            /** @enum {string} */
+            role: "owner" | "member";
+        };
+        /** @description One key for each capability the device has. */
+        DeviceState: {
+            power?: boolean;
+        };
+        Device: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            home_id: string;
+            /** @enum {string} */
+            type: "light";
+            name: string;
+            capabilities: string[];
+            state: components["schemas"]["DeviceState"];
+            /** @description Whether the device can be reached. Not the same as switched on. */
+            online: boolean;
+            /** @description Goes up on every change. Ignore anything with a lower version than you have. */
+            version: number;
+        };
+        /** @enum {string} */
+        CommandError: "offline" | "timeout" | "failed" | "interrupted";
+        Command: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            device_id: string;
+            /** @enum {string} */
+            status: "pending" | "done" | "failed";
+            error?: components["schemas"]["CommandError"];
+        };
+        ClientAuth: {
+            /** @constant */
+            type: "auth";
+            /** @description An access token. */
+            token: string;
+        };
+        LiveEvent: components["schemas"]["ReadyEvent"] | components["schemas"]["DeviceStateEvent"] | components["schemas"]["DeviceOnlineEvent"] | components["schemas"]["CommandResultEvent"];
+        ReadyEvent: {
+            /** @constant */
+            type: "ready";
+        };
+        DeviceStateEvent: {
+            /** @constant */
+            type: "device.state";
+            /** Format: uuid */
+            device_id: string;
+            state: components["schemas"]["DeviceState"];
+            version: number;
+        };
+        DeviceOnlineEvent: {
+            /** @constant */
+            type: "device.online";
+            /** Format: uuid */
+            device_id: string;
+            online: boolean;
+            version: number;
+        };
+        CommandResultEvent: {
+            /** @constant */
+            type: "command.result";
+            /** Format: uuid */
+            command_id: string;
+            /** Format: uuid */
+            device_id: string;
+            /** @enum {string} */
+            status: "done" | "failed";
+            error?: components["schemas"]["CommandError"];
         };
         Session: {
             user: components["schemas"]["User"];
@@ -169,6 +319,15 @@ export interface components {
         };
         /** @description `unauthorized`: the token is missing, expired or no longer valid. */
         Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description `not_found`: it does not exist, or the caller has no access to it. */
+        NotFound: {
             headers: {
                 [name: string]: unknown;
             };
@@ -396,6 +555,119 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listHomes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The homes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        homes: components["schemas"]["Home"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                homeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The devices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        devices: components["schemas"]["Device"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sendCommand: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description A new random value for each tap. Sending the same key again returns the first command instead of running it twice. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    capability: "power";
+                    value: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Command"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description `idempotency_key_reused`: the key was used for a different command. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    openLiveUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switched to a WebSocket. */
+            101: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
 }
