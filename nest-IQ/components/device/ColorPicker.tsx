@@ -2,7 +2,7 @@ import { Pressable, View } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 
 const COLORS = [
-  '#3B6FF0',
+  '#3A7AFF',
   '#EF9F27',
   '#E24B4A',
   '#3FBF7F',

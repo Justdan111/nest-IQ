@@ -59,7 +59,6 @@ export function ScenesProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
     // Intentional: run once on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const addScene = useCallback((scene: NewScene) => {
@@ -113,6 +112,8 @@ export function ScenesProvider({ children }: { children: ReactNode }) {
     [scenes, addScene, updateScene, deleteScene],
   );
 
+  // The callbacks read scenesRef only when called, never during render.
+  // eslint-disable-next-line react-hooks/refs
   return createElement(ScenesContext.Provider, { value }, children);
 }
 

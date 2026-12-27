@@ -20,7 +20,7 @@ export function DeviceToggleRow({ device, onToggle, onPress }: Props) {
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   useEffect(() => {
-    scale.value = withSpring(device.isOn ? 1 : 0.98, { damping: 14 });
+    scale.set(withSpring(device.isOn ? 1 : 0.98, { damping: 14 }));
   }, [device.isOn, scale]);
 
   const active = device.isOn;

@@ -72,6 +72,12 @@ export default function SettingsScreen() {
 
         <SectionLabel>About</SectionLabel>
         <Card>
+          <LinkRow
+            icon="pulse"
+            label="Server Status"
+            onPress={() => router.push('/status')}
+          />
+          <Divider />
           <LinkRow icon="help-buoy" label="Support" onPress={() => {}} />
           <Divider />
           <View className="flex-row items-center px-4 py-4">
@@ -106,7 +112,7 @@ function Divider() {
 function IconBubble({ icon }: { icon: keyof typeof Ionicons.glyphMap }) {
   return (
     <View className="w-9 h-9 rounded-full bg-primary/15 items-center justify-center">
-      <Ionicons name={icon} size={18} color="#3B6FF0" />
+      <Ionicons name={icon} size={18} color="#3A7AFF" />
     </View>
   );
 }
