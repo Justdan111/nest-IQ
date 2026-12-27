@@ -18,7 +18,6 @@ import { haptic } from '@/utils/haptics';
 const HOURS = range2(1, 12);
 const MIN_SEC = range2(0, 59);
 const PERIODS = ['AM', 'PM'] as const;
-type Period = (typeof PERIODS)[number];
 
 type TimeValue = { hour: number; minute: number; period: 0 | 1 };
 type ScheduleStep = 'main' | 'on' | 'off';

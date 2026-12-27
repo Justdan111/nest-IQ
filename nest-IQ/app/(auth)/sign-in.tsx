@@ -37,7 +37,7 @@ export default function SignInScreen() {
       <View className="flex-1 px-5 pt-8">
         <Text className="text-text text-3xl font-bold">Sign In</Text>
         <Text className="text-textSecondary text-base mt-2">
-          Hi! Welcome back, you've been missed.
+          Hi! Welcome back, you’ve been missed.
         </Text>
 
         <View className="mt-10 gap-4">
@@ -75,7 +75,7 @@ export default function SignInScreen() {
           <Button label="Sign In" onPress={submit} loading={submitting} />
         </View>
         <View className="flex-row items-center justify-center mt-4">
-          <Text className="text-textSecondary text-sm">Don't have an account?</Text>
+          <Text className="text-textSecondary text-sm">Don’t have an account?</Text>
           <Pressable onPress={() => router.push('/(auth)/sign-up')} hitSlop={10}>
             <Text className="text-primary text-sm font-medium ml-1">Sign Up</Text>
           </Pressable>

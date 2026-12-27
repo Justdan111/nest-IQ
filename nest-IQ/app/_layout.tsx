@@ -13,6 +13,9 @@ import { RoomsProvider } from '@/hooks/useRooms';
 import { ScenesProvider } from '@/hooks/useScenes';
 import { ToastProvider } from '@/components/ui/Toast';
 import { NotificationsProvider } from '@/hooks/useNotifications';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+
+const queryClient = new QueryClient();
 
 export default function RootLayout() {
   const { colors } = useTheme();
@@ -30,6 +33,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>
       <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>
         <AppStateProvider>
           <NotificationsProvider>
             <RoomsProvider>
@@ -50,6 +54,7 @@ export default function RootLayout() {
             </RoomsProvider>
           </NotificationsProvider>
         </AppStateProvider>
+        </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

@@ -30,7 +30,7 @@ const DEVICE_TYPES: {
   { id: 'light', name: 'Lamp Light', icon: 'bulb', bg: '#3A2F12', fg: '#EF9F27', kwh: 2 },
   { id: 'speaker', name: 'Homepod', icon: 'radio', bg: '#0F2F2D', fg: '#3FBF7F', kwh: 2 },
   { id: 'fan', name: 'Ceiling Fan', icon: 'aperture', bg: '#3A1F26', fg: '#C97E8A', kwh: 2 },
-  { id: 'ac', name: 'Air Condition', icon: 'snow', bg: '#1F2A4A', fg: '#3B6FF0', kwh: 2 },
+  { id: 'ac', name: 'Air Condition', icon: 'snow', bg: '#1F2A4A', fg: '#3A7AFF', kwh: 2 },
 ];
 
 const PHOTO_OPTIONS = [
@@ -348,7 +348,6 @@ function CategoryPills({
   onSelect: (id: string) => void;
   onAdd: () => void;
 }) {
-  const { colors } = useTheme();
   return (
     <ScrollView
       horizontal

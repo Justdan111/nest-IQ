@@ -2,8 +2,8 @@
 // Brand colors (primary / error / warning) stay constant across themes.
 
 const brand = {
-  primary: '#3B6FF0',
-  primaryDark: '#2952C8',
+  primary: '#3A7AFF',
+  primaryDark: '#0D5CFF',
   error: '#E24B4A',
   warning: '#EF9F27',
 } as const;
@@ -24,7 +24,7 @@ export type Palette = {
 
 const dark: Palette = {
   ...brand,
-  background: '#0A0A0A',
+  background: '#000000',
   surface: '#1A1A1A',
   surfaceAlt: '#242424',
   border: '#2A2A2A',

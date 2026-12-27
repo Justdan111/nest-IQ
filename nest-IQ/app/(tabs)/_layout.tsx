@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, View } from 'react-native';
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SidebarProvider } from '@/components/ui/Sidebar';
 import { TabHeader } from '@/components/ui/TabHeader';
@@ -18,27 +18,31 @@ const ROUTE_ICONS: Record<string, IconName> = {
   camera: 'videocam-outline',
 };
 
+const ROUTE_LABELS: Record<string, string> = {
+  index: 'Home',
+  device: 'Devices',
+  statistic: 'Statistics',
+  automations: 'Automations',
+  camera: 'Cameras',
+};
+
 /**
  * Custom bottom tab bar: Home sits in its own rounded pill, the remaining
  * four routes share one connected pill to the right. Active tabs just tint
  * the icon primary — no background highlight — per the design.
  */
-function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
+function FloatingTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
 
-  const navigateTo = (
-    routeName: string,
-    routeKey: string,
-    isFocused: boolean,
-  ) => {
-    const event = navigation.emit({
+  const navigateTo = (routeKey: string, isFocused: boolean) => {
+    const event = emitter.emit({
       type: 'tabPress',
       target: routeKey,
       canPreventDefault: true,
     });
     if (!isFocused && !event.defaultPrevented) {
-      navigation.navigate(routeName as never);
+      navigateToTab(routeKey);
     }
   };
 
@@ -61,8 +65,9 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
       }}
     >
       <Pressable
-        onPress={() => navigateTo(homeRoute.name, homeRoute.key, homeFocused)}
+        onPress={() => navigateTo(homeRoute.key, homeFocused)}
         accessibilityRole="button"
+        accessibilityLabel={ROUTE_LABELS[homeRoute.name]}
         accessibilityState={homeFocused ? { selected: true } : {}}
         className="bg-surface rounded-2xl items-center justify-center"
         style={{ width: 80, height: 64 }}
@@ -84,8 +89,9 @@ function FloatingTabBar({ state, navigation }: BottomTabBarProps) {
           return (
             <Pressable
               key={route.key}
-              onPress={() => navigateTo(route.name, route.key, focused)}
+              onPress={() => navigateTo(route.key, focused)}
               accessibilityRole="button"
+              accessibilityLabel={ROUTE_LABELS[route.name]}
               accessibilityState={focused ? { selected: true } : {}}
               className="flex-1 items-center justify-center"
             >

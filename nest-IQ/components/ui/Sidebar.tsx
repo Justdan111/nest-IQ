@@ -57,16 +57,14 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 
   const open = useCallback(() => {
     setRendered(true);
-    progress.value = withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) });
+    progress.set(withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) }));
   }, [progress]);
 
   const close = useCallback(() => {
-    progress.value = withTiming(
-      0,
-      { duration: 240, easing: Easing.in(Easing.cubic) },
-      (finished) => {
+    progress.set(
+      withTiming(0, { duration: 240, easing: Easing.in(Easing.cubic) }, (finished) => {
         if (finished) runOnJS(setRendered)(false);
-      },
+      }),
     );
   }, [progress]);
 

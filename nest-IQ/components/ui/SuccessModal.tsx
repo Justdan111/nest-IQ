@@ -47,13 +47,13 @@ export function SuccessModal({
                   width: s.size,
                   height: s.size,
                   borderRadius: s.size / 2,
-                  backgroundColor: '#3B6FF0',
+                  backgroundColor: '#3A7AFF',
                 }}
               />
             ))}
             <View className="w-20 h-20 rounded-full bg-primary items-center justify-center">
               <View className="w-12 h-12 rounded-xl bg-white items-center justify-center">
-                <Ionicons name="checkmark" size={28} color="#3B6FF0" />
+                <Ionicons name="checkmark" size={28} color="#3A7AFF" />
               </View>
             </View>
           </View>

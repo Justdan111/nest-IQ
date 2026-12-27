@@ -34,7 +34,7 @@ export default function HomeSetupIntroScreen() {
 
       <View className="flex-1 px-6 pt-8">
         <Text className="text-text font-semibold text-xl text-center">
-          You've set up your account. Now set up your home.
+          You’ve set up your account. Now set up your home.
         </Text>
         <Text className="text-textSecondary text-sm text-center mt-3 leading-5">
           Adding a new home to your NestIQ account is the first step in bringing
