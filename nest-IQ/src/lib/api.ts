@@ -14,6 +14,8 @@ export class ApiError extends Error {
     /** Safe to show to a person. */
     message: string,
     readonly status?: number,
+    /** The input that was wrong, if the server named one. */
+    readonly field?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -32,38 +34,68 @@ export function resolveApiUrl(configured?: string, metroHost?: string): string {
   throw new Error('Set EXPO_PUBLIC_API_URL to the address of the NestIQ API.');
 }
 
-async function get<T>(path: string): Promise<T> {
-  const url = resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, __DEV__ ? (Constants.expoConfig?.hostUri ?? 'localhost') : undefined);
+export const apiUrl = () =>
+  resolveApiUrl(process.env.EXPO_PUBLIC_API_URL, __DEV__ ? (Constants.expoConfig?.hostUri ?? 'localhost') : undefined);
+
+export type RequestOptions = {
+  method?: 'GET' | 'POST';
+  body?: object;
+  headers?: Record<string, string>;
+  token?: string;
+  timeoutMs?: number;
+  /** Lets the caller give up early. */
+  signal?: AbortSignal;
+};
+
+export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, headers, token, timeoutMs = TIMEOUT_MS, signal } = options;
+  const url = apiUrl() + path;
+  // Never send something the caller has already given up on.
+  if (signal?.aborted) throw new ApiError('unreachable', "Can't reach the server.");
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, timeoutMs);
+  signal?.addEventListener('abort', abort);
 
   try {
     let response: Response;
     try {
-      response = await fetch(url + path, { signal: controller.signal });
+      response = await fetch(url, {
+        method,
+        signal: controller.signal,
+        headers: {
+          ...(body && { 'Content-Type': 'application/json' }),
+          ...(token && { Authorization: `Bearer ${token}` }),
+          ...headers,
+        },
+        body: body && JSON.stringify(body),
+      });
     } catch {
       throw new ApiError('unreachable', "Can't reach the server.");
     }
+    if (response.status === 204) return undefined as T;
 
-    let body: unknown;
+    let reply: unknown;
     try {
-      body = await response.json();
+      reply = await response.json();
     } catch {
       throw new ApiError('bad_response', 'The server sent an unexpected reply.', response.status);
     }
 
     if (!response.ok) {
-      const error = (body as Partial<ErrorBody> | null)?.error;
+      const error = (reply as Partial<ErrorBody> | null)?.error;
       throw new ApiError(
         error?.code ?? 'bad_response',
         error?.message ?? 'The server sent an unexpected reply.',
         response.status,
+        error?.field,
       );
     }
-    return body as T;
+    return reply as T;
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
   }
 }
 
-export const getHealth = () => get<Health>('/healthz');
+export const getHealth = () => request<Health>('/healthz');

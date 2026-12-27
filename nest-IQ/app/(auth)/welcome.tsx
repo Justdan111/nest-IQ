@@ -4,9 +4,11 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button } from '@/components/ui/Button';
+import { useSession } from '@/src/lib/session';
 
 export default function WelcomeScreen() {
   const router = useRouter();
+  const expired = useSession((s) => s.ended === 'expired');
 
   return (
     <ImageBackground
@@ -30,13 +32,15 @@ export default function WelcomeScreen() {
               <Text className="text-warning">Home</Text>
             </Text>
             <Text className="text-white/75 text-base text-center mt-3 max-w-[82%]">
-              Your home is now smarter. Control everything from one place.
+              {expired
+                ? 'You were signed out. Please sign in again to continue.'
+                : 'Your home is now smarter. Control everything from one place.'}
             </Text>
           </View>
 
           <View className="gap-3 mb-4">
             <Button
-              label="Create a account"
+              label="Create an account"
               onPress={() => router.push('/(auth)/sign-up')}
             />
             <Pressable
@@ -45,20 +49,6 @@ export default function WelcomeScreen() {
             >
               <Text className="text-white font-semibold text-base">Sign In</Text>
             </Pressable>
-            <View className="flex-row justify-center gap-4 mt-4">
-              {[
-                { name: 'logo-facebook' as const, color: '#1877F2' },
-                { name: 'logo-google' as const, color: '#EA4335' },
-                { name: 'logo-twitter' as const, color: '#1DA1F2' },
-              ].map((s) => (
-                <Pressable
-                  key={s.name}
-                  className="w-12 h-12 rounded-full bg-white/15 items-center justify-center border border-white/20"
-                >
-                  <Ionicons name={s.name} size={22} color={s.color} />
-                </Pressable>
-              ))}
-            </View>
           </View>
         </View>
       </SafeAreaView>

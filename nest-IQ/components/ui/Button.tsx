@@ -37,6 +37,9 @@ export function Button({
   return (
     <Pressable
       disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       className={`${base} ${styles[variant].bg} ${fullWidth ? 'w-full' : ''} ${disabled ? 'opacity-50' : ''}`}
       {...rest}
     >

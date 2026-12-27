@@ -6,12 +6,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useSession } from '@/src/lib/session';
 import type { User } from '@/types';
 
-const DEFAULT_USER: User = {
-  id: 'u1',
-  name: 'Tomas Watson',
-  email: 'tomas257@gmail.com',
+// Sample values until the API has these (Phase 2). The name and email are real.
+const SAMPLE = {
   homeName: 'Fillo House',
   address: 'Sylhet, Bangladesh',
 };
@@ -26,7 +25,13 @@ type AppStateContextValue = {
 const AppStateContext = createContext<AppStateContextValue | null>(null);
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User>(DEFAULT_USER);
+  const account = useSession((s) => s.user);
+  // Profile edits stay on this phone until the API can save them.
+  const [edited, setUser] = useState<User | null>(null);
+  const user = useMemo<User>(
+    () => (edited && edited.id === account?.id ? edited : { ...SAMPLE, id: '', name: '', email: '', ...account }),
+    [edited, account],
+  );
   const [awayMode, setAwayMode] = useState(false);
 
   const value = useMemo<AppStateContextValue>(

@@ -538,7 +538,7 @@ function SceneDeviceRow({
           {selected ? 'Always' : device.status}
         </Text>
       </View>
-      <LabeledToggle value={selected} onPress={onToggle} />
+      <LabeledToggle value={selected} label={device.name} onPress={onToggle} />
     </View>
   );
 }
@@ -562,7 +562,7 @@ function ConfirmedDeviceCard({ device }: { device: Device }) {
       </View>
       <Text className="text-text font-bold text-base">{device.name}</Text>
       <Text className="text-textSecondary text-xs mt-1 mb-3">connected</Text>
-      <LabeledToggle value onPress={() => {}} />
+      <LabeledToggle value label={device.name} onPress={() => {}} />
     </View>
   );
 }

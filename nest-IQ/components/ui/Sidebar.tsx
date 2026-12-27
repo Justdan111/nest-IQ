@@ -15,6 +15,7 @@ import { useAppState } from '@/hooks/useAppState';
 import { useTheme } from '@/hooks/useTheme';
 import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
+import { signOut } from '@/src/lib/session';
 
 const { width } = Dimensions.get('window');
 const PANEL_WIDTH = Math.min(width * 0.82, 340);
@@ -165,7 +166,9 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
               <View className="flex-1" />
 
               <Pressable
-                onPress={() => go('/(auth)/welcome')}
+                onPress={() => void signOut()}
+                accessibilityRole="button"
+                accessibilityLabel="Logout"
                 className="flex-row items-center py-4"
               >
                 <Ionicons name="log-out-outline" size={24} color={colors.text} />
