@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5/middleware"
+
+	"nestiq/backend/internal/web"
 )
 
 // logRequests writes one line per request. It logs the path but not the query
@@ -49,7 +51,7 @@ func recoverPanics(logger *slog.Logger) func(http.Handler) http.Handler {
 					"cause", cause,
 					"stack", string(debug.Stack()),
 				)
-				writeError(w, http.StatusInternalServerError, "internal", "Something went wrong.")
+				web.Error(w, http.StatusInternalServerError, "internal", "Something went wrong.")
 			}()
 			next.ServeHTTP(w, r)
 		})
