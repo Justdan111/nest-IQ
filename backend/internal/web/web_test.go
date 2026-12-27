@@ -83,3 +83,21 @@ func TestLimiterForgetsOldKeys(t *testing.T) {
 		}
 	})
 }
+
+func TestClientIP(t *testing.T) {
+	for remote, want := range map[string]string{
+		"203.0.113.5:1234":            "203.0.113.5",
+		"[::ffff:203.0.113.5]:1234":   "203.0.113.5",
+		"[2001:db8:1:2:aaaa::1]:1234": "2001:db8:1:2::/64",
+		"[2001:db8:1:2:bbbb::9]:99":   "2001:db8:1:2::/64", // same network, same key
+		"[2001:db8:1:3::1]:1234":      "2001:db8:1:3::/64",
+		"[fe80::1%eth0]:1234":         "fe80::/64",
+		"not an address":              "not an address",
+	} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = remote
+		if got := ClientIP(r); got != want {
+			t.Errorf("%s: got %s, want %s", remote, got, want)
+		}
+	}
+}

@@ -133,38 +133,12 @@ func (s *Service) Login(ctx context.Context, email, password string) (Session, e
 	return s.issue(ctx, s.queries, User{ID: row.ID, Name: row.Name, Email: row.Email}, uuid.New())
 }
 
-// Refresh swaps a refresh token for a new session. If the token was used
-// before, someone has a copy of it, so the whole sign-in is revoked.
+// Refresh swaps a refresh token for a new session.
 func (s *Service) Refresh(ctx context.Context, refreshToken string) (Session, error) {
 	var session Session
-	valid := false
-
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.queries.WithTx(tx)
-		token, err := q.LockRefreshToken(ctx, hashRefreshToken(refreshToken))
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if token.UsedAt != nil {
-			// Returning nil commits this, even though the caller is refused.
-			return q.RevokeRefreshTokenFamily(ctx, token.FamilyID)
-		}
-		if token.RevokedAt != nil || !s.now().Before(token.ExpiresAt) {
-			return nil
-		}
-
-		if err := q.MarkRefreshTokenUsed(ctx, token.ID); err != nil {
-			return err
-		}
-		user, err := q.GetUser(ctx, token.UserID)
-		if err != nil {
-			return err
-		}
-		session, err = s.issue(ctx, q, User(user), token.FamilyID)
-		valid = err == nil
+	var valid bool
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
+		session, valid, err = s.rotate(ctx, s.queries.WithTx(tx), refreshToken)
 		return err
 	})
 	if err != nil {
@@ -176,9 +150,60 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Session, er
 	return session, nil
 }
 
+// rotate must run in a transaction. A refused token is reported as valid=false
+// and not as an error, because an error would undo the revocation.
+func (s *Service) rotate(ctx context.Context, q *store.Queries, refreshToken string) (session Session, valid bool, err error) {
+	familyID, found, err := lockFamily(ctx, q, refreshToken)
+	if err != nil || !found {
+		return Session{}, false, err
+	}
+	// Read the token only now that nobody else can change this sign-in.
+	token, err := q.GetRefreshToken(ctx, hashRefreshToken(refreshToken))
+	if err != nil {
+		return Session{}, false, err
+	}
+	if token.UsedAt != nil {
+		// Used before, so someone has a copy of it. Revoke the whole sign-in.
+		return Session{}, false, q.RevokeRefreshTokenFamily(ctx, familyID)
+	}
+	if token.RevokedAt != nil || !s.now().Before(token.ExpiresAt) {
+		return Session{}, false, nil
+	}
+
+	if err := q.MarkRefreshTokenUsed(ctx, token.ID); err != nil {
+		return Session{}, false, err
+	}
+	user, err := q.GetUser(ctx, token.UserID)
+	if err != nil {
+		return Session{}, false, err
+	}
+	session, err = s.issue(ctx, q, User(user), familyID)
+	return session, err == nil, err
+}
+
 // Logout revokes one sign-in. An unknown token is not an error.
 func (s *Service) Logout(ctx context.Context, refreshToken string) error {
-	return s.queries.RevokeFamilyByToken(ctx, hashRefreshToken(refreshToken))
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		familyID, found, err := lockFamily(ctx, q, refreshToken)
+		if err != nil || !found {
+			return err
+		}
+		return q.RevokeRefreshTokenFamily(ctx, familyID)
+	})
+}
+
+// lockFamily finds which sign-in a token belongs to and makes other changes to
+// that sign-in wait until this transaction ends.
+func lockFamily(ctx context.Context, q *store.Queries, refreshToken string) (familyID uuid.UUID, found bool, err error) {
+	familyID, err = q.GetRefreshTokenFamily(ctx, hashRefreshToken(refreshToken))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.UUID{}, false, nil
+	}
+	if err != nil {
+		return uuid.UUID{}, false, err
+	}
+	return familyID, true, q.LockFamily(ctx, familyID)
 }
 
 func (s *Service) User(ctx context.Context, id uuid.UUID) (User, error) {

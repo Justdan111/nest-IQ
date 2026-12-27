@@ -59,6 +59,45 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateU
 	return i, err
 }
 
+const getRefreshToken = `-- name: GetRefreshToken :one
+SELECT id, user_id, family_id, expires_at, used_at, revoked_at
+FROM refresh_tokens WHERE token_hash = $1
+`
+
+type GetRefreshTokenRow struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	FamilyID  uuid.UUID
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+	RevokedAt *time.Time
+}
+
+func (q *Queries) GetRefreshToken(ctx context.Context, tokenHash []byte) (GetRefreshTokenRow, error) {
+	row := q.db.QueryRow(ctx, getRefreshToken, tokenHash)
+	var i GetRefreshTokenRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.FamilyID,
+		&i.ExpiresAt,
+		&i.UsedAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
+const getRefreshTokenFamily = `-- name: GetRefreshTokenFamily :one
+SELECT family_id FROM refresh_tokens WHERE token_hash = $1
+`
+
+func (q *Queries) GetRefreshTokenFamily(ctx context.Context, tokenHash []byte) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getRefreshTokenFamily, tokenHash)
+	var family_id uuid.UUID
+	err := row.Scan(&family_id)
+	return family_id, err
+}
+
 const getUser = `-- name: GetUser :one
 SELECT id, name, email FROM users WHERE id = $1
 `
@@ -99,34 +138,15 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEm
 	return i, err
 }
 
-const lockRefreshToken = `-- name: LockRefreshToken :one
-SELECT id, user_id, family_id, expires_at, used_at, revoked_at
-FROM refresh_tokens WHERE token_hash = $1
-FOR UPDATE
+const lockFamily = `-- name: LockFamily :exec
+SELECT pg_advisory_xact_lock(hashtextextended(($1::uuid)::text, 0))
 `
 
-type LockRefreshTokenRow struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	FamilyID  uuid.UUID
-	ExpiresAt time.Time
-	UsedAt    *time.Time
-	RevokedAt *time.Time
-}
-
-// FOR UPDATE makes a second refresh with the same token wait for the first.
-func (q *Queries) LockRefreshToken(ctx context.Context, tokenHash []byte) (LockRefreshTokenRow, error) {
-	row := q.db.QueryRow(ctx, lockRefreshToken, tokenHash)
-	var i LockRefreshTokenRow
-	err := row.Scan(
-		&i.ID,
-		&i.UserID,
-		&i.FamilyID,
-		&i.ExpiresAt,
-		&i.UsedAt,
-		&i.RevokedAt,
-	)
-	return i, err
+// One change to a sign-in at a time, until the transaction ends. Locking only
+// the token row would miss a new token that another request is still saving.
+func (q *Queries) LockFamily(ctx context.Context, familyID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockFamily, familyID)
+	return err
 }
 
 const markRefreshTokenUsed = `-- name: MarkRefreshTokenUsed :exec
@@ -135,17 +155,6 @@ UPDATE refresh_tokens SET used_at = now() WHERE id = $1
 
 func (q *Queries) MarkRefreshTokenUsed(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, markRefreshTokenUsed, id)
-	return err
-}
-
-const revokeFamilyByToken = `-- name: RevokeFamilyByToken :exec
-UPDATE refresh_tokens SET revoked_at = now()
-WHERE revoked_at IS NULL
-  AND family_id = (SELECT t.family_id FROM refresh_tokens t WHERE t.token_hash = $1)
-`
-
-func (q *Queries) RevokeFamilyByToken(ctx context.Context, tokenHash []byte) error {
-	_, err := q.db.Exec(ctx, revokeFamilyByToken, tokenHash)
 	return err
 }
 

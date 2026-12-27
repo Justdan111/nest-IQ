@@ -2,8 +2,8 @@ package web
 
 import (
 	"math"
-	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"sync"
 	"time"
@@ -69,12 +69,21 @@ func TooManyRequests(w http.ResponseWriter, wait time.Duration) {
 	Error(w, http.StatusTooManyRequests, "rate_limited", "Too many attempts. Please wait and try again.")
 }
 
-// ClientIP is the address of the direct caller. Behind a hosting proxy that is
-// the proxy itself, so this must change before the API is deployed.
+// ClientIP identifies the direct caller for rate limiting. Behind a hosting
+// proxy that is the proxy itself, so this must change before the API is
+// deployed.
+//
+// An IPv6 customer usually controls a whole /64 network, so that network is
+// the key. Otherwise each request could come from a new address.
 func ClientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	addrPort, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
 	}
-	return host
+	addr := addrPort.Addr().Unmap().WithZone("")
+	if addr.Is4() {
+		return addr.String()
+	}
+	network, _ := addr.Prefix(64) // fails only for a size over 128
+	return network.String()
 }

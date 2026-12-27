@@ -16,23 +16,33 @@ import (
 )
 
 const (
-	attemptsPerIP  = 30 // sign-ins and sign-ups together, per 5 minutes
-	loginsPerEmail = 10 // per 15 minutes
+	attemptsPerIP = 30 // sign-ins and sign-ups together
+	ipWindow      = 5 * time.Minute
+
+	// The strict limit counts one sender's attempts on one account, so a
+	// stranger's wrong passwords do not lock out the owner. The limit per
+	// account is a ceiling on guessing from many addresses, set higher than one
+	// address can reach.
+	loginsPerEmailAndIP = 10
+	loginsPerEmail      = 100
+	loginWindow         = 15 * time.Minute
 )
 
 type Handler struct {
-	logger  *slog.Logger
-	service *Service
-	byIP    *web.Limiter
-	byEmail *web.Limiter
+	logger       *slog.Logger
+	service      *Service
+	byIP         *web.Limiter
+	byEmailAndIP *web.Limiter
+	byEmail      *web.Limiter
 }
 
 func NewHandler(logger *slog.Logger, service *Service) *Handler {
 	return &Handler{
-		logger:  logger,
-		service: service,
-		byIP:    web.NewLimiter(attemptsPerIP, 5*time.Minute),
-		byEmail: web.NewLimiter(loginsPerEmail, 15*time.Minute),
+		logger:       logger,
+		service:      service,
+		byIP:         web.NewLimiter(attemptsPerIP, ipWindow),
+		byEmailAndIP: web.NewLimiter(loginsPerEmailAndIP, loginWindow),
+		byEmail:      web.NewLimiter(loginsPerEmail, loginWindow),
 	}
 }
 
@@ -91,6 +101,11 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		invalidCredentials(w) // no account can have these
 		return
 	}
+	sender := email + " " + web.ClientIP(r)
+	if ok, wait := h.byEmailAndIP.Allow(sender); !ok {
+		web.TooManyRequests(w, wait)
+		return
+	}
 	if ok, wait := h.byEmail.Allow(email); !ok {
 		web.TooManyRequests(w, wait)
 		return
@@ -105,7 +120,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		h.internal(w, r, err)
 		return
 	}
-	h.byEmail.Reset(email)
+	h.byEmailAndIP.Reset(sender)
 	web.JSON(w, http.StatusOK, session)
 }
 

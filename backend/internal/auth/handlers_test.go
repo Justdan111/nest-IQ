@@ -175,18 +175,45 @@ func TestLoginTimeDoesNotRevealAccounts(t *testing.T) {
 	}
 }
 
-func TestLoginIsRateLimitedPerEmail(t *testing.T) {
+func (a *api) loginFrom(ip, password string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest("POST", "/auth/login", strings.NewReader(`{"email":"DAN@example.com","password":"`+password+`"}`))
+	req.RemoteAddr = ip + ":1234"
+	rec := httptest.NewRecorder()
+	a.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestWrongPasswordsBlockOnlyTheirSender(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t)
 	a.register()
-	for range loginsPerEmail {
-		a.send("POST", "/auth/login", "", `{"email":"dan@example.com","password":"wrong"}`)
+	for range loginsPerEmailAndIP {
+		a.loginFrom("203.0.113.1", "wrong")
 	}
-	req := httptest.NewRequest("POST", "/auth/login", strings.NewReader(`{"email":"DAN@example.com","password":"correct horse"}`))
+	blocked := a.loginFrom("203.0.113.1", "correct horse")
+	if blocked.Code != 429 || blocked.Header().Get("Retry-After") == "" {
+		t.Errorf("attacker: got %d, Retry-After %q", blocked.Code, blocked.Header().Get("Retry-After"))
+	}
+	if owner := a.loginFrom("198.51.100.7", "correct horse"); owner.Code != 200 {
+		t.Errorf("the owner was locked out: got %d", owner.Code)
+	}
+}
+
+// Guessing one account from many addresses still meets a limit, and one
+// address alone can never reach it.
+func TestLoginsPerEmailHaveACeiling(t *testing.T) {
+	t.Parallel()
+	if perAddress := attemptsPerIP * int(loginWindow/ipWindow); loginsPerEmail <= perAddress {
+		t.Fatalf("one address can send %d, enough to block an account at %d", perAddress, loginsPerEmail)
+	}
+	h := NewHandler(slog.New(slog.DiscardHandler), nil)
+	for range loginsPerEmail {
+		h.byEmail.Allow("dan@example.com")
+	}
 	rec := httptest.NewRecorder()
-	a.ServeHTTP(rec, req)
-	if rec.Code != 429 || rec.Header().Get("Retry-After") == "" {
-		t.Errorf("got %d, Retry-After %q", rec.Code, rec.Header().Get("Retry-After"))
+	h.login(rec, httptest.NewRequest("POST", "/auth/login", strings.NewReader(`{"email":"dan@example.com","password":"x"}`)))
+	if rec.Code != 429 {
+		t.Errorf("got %d", rec.Code)
 	}
 }
 
@@ -265,38 +292,62 @@ func TestSimultaneousRefreshHasOneWinner(t *testing.T) {
 	}
 }
 
-// Forces the overlap that the test above only makes likely: another request has
-// used the token but has not committed yet.
-func TestRefreshWaitsForAnotherRefresh(t *testing.T) {
+// While one refresh is still being saved, a sign-out or a reused token must
+// wait for it. Otherwise the token it is creating would escape being revoked.
+func TestRevokingWaitsForARefreshInProgress(t *testing.T) {
 	t.Parallel()
-	a := newAPI(t)
-	s := a.register()
-	tx, err := a.pool.Begin(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback(t.Context())
-	q := a.service.queries.WithTx(tx)
-	token, err := q.LockRefreshToken(t.Context(), hashRefreshToken(s.RefreshToken))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := q.MarkRefreshTokenUsed(t.Context(), token.ID); err != nil {
-		t.Fatal(err)
-	}
+	for name, tt := range map[string]struct {
+		path       string
+		useOld     bool
+		wantStatus int
+	}{
+		"sign-out":         {"/auth/logout", false, 204},
+		"reused old token": {"/auth/refresh", true, 401},
+		"same token twice": {"/auth/refresh", false, 401},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a := newAPI(t)
+			old := a.register()
+			_, body := a.refresh(old.RefreshToken)
+			var current Session
+			json.Unmarshal([]byte(body), &current)
 
-	status := make(chan int, 1)
-	go func() { code, _ := a.refresh(s.RefreshToken); status <- code }()
-	select {
-	case code := <-status:
-		t.Fatalf("did not wait: got %d", code)
-	case <-time.After(300 * time.Millisecond):
-	}
-	if err := tx.Commit(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if code := <-status; code != 401 {
-		t.Errorf("got %d, want 401", code)
+			// A refresh that has done its work but not committed yet.
+			tx, err := a.pool.Begin(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tx.Rollback(t.Context())
+			newest, valid, err := a.service.rotate(t.Context(), a.service.queries.WithTx(tx), current.RefreshToken)
+			if err != nil || !valid {
+				t.Fatalf("rotate: %v, valid %v", err, valid)
+			}
+
+			token := current.RefreshToken
+			if tt.useOld {
+				token = old.RefreshToken
+			}
+			status := make(chan int, 1)
+			go func() {
+				code, _ := a.send("POST", tt.path, "", `{"refresh_token":"`+token+`"}`)
+				status <- code
+			}()
+			select {
+			case code := <-status:
+				t.Fatalf("did not wait: got %d", code)
+			case <-time.After(300 * time.Millisecond):
+			}
+			if err := tx.Commit(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if code := <-status; code != tt.wantStatus {
+				t.Errorf("got %d, want %d", code, tt.wantStatus)
+			}
+			if code, _ := a.refresh(newest.RefreshToken); code != 401 {
+				t.Errorf("the token created meanwhile still works: %d", code)
+			}
+		})
 	}
 }
 
