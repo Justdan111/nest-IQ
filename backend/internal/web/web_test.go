@@ -96,8 +96,33 @@ func TestClientIP(t *testing.T) {
 	} {
 		r := httptest.NewRequest("GET", "/", nil)
 		r.RemoteAddr = remote
-		if got := ClientIP(r); got != want {
+		if got := ClientIP("")(r); got != want {
 			t.Errorf("%s: got %s, want %s", remote, got, want)
+		}
+	}
+}
+
+func TestClientIPBehindAProxy(t *testing.T) {
+	const proxy = "100.64.0.2"
+	for name, tt := range map[string]struct {
+		values []string
+		want   string
+	}{
+		"IPv4":           {[]string{"203.0.113.5"}, "203.0.113.5"},
+		"IPv6":           {[]string{"2001:db8:1:2:aaaa::1"}, "2001:db8:1:2::/64"},
+		"missing":        {nil, proxy},
+		"not an address": {[]string{"hello"}, proxy},
+		"a list":         {[]string{"203.0.113.5, 198.51.100.7"}, proxy},
+		"sent twice":     {[]string{"203.0.113.5", "198.51.100.7"}, proxy},
+	} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = proxy + ":4000"
+		r.Header["X-Real-Ip"] = tt.values
+		if got := ClientIP("X-Real-IP")(r); got != tt.want {
+			t.Errorf("%s: got %s, want %s", name, got, tt.want)
+		}
+		if got := ClientIP("")(r); got != proxy {
+			t.Errorf("%s: the header was trusted without being configured: %s", name, got)
 		}
 	}
 }

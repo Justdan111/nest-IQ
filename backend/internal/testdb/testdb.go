@@ -4,15 +4,14 @@ package testdb
 import (
 	"context"
 	"os"
-	"path/filepath"
-	"runtime"
-	"sort"
 	"strings"
 	"testing"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"nestiq/backend/db"
 )
 
 // New creates an empty database, applies every migration, and drops it when
@@ -40,21 +39,8 @@ func New(t *testing.T) *pgxpool.Pool {
 	}
 	t.Cleanup(pool.Close) // runs before the DROP above: cleanups run in reverse
 
-	_, thisFile, _, _ := runtime.Caller(0)
-	files, _ := filepath.Glob(filepath.Join(filepath.Dir(thisFile), "../../db/migrations/*.sql"))
-	if len(files) == 0 {
-		t.Fatal("no migrations found")
-	}
-	sort.Strings(files)
-	for _, file := range files {
-		content, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		up, _, _ := strings.Cut(string(content), "-- +goose Down")
-		if _, err := pool.Exec(ctx, up); err != nil {
-			t.Fatalf("%s: %v", filepath.Base(file), err)
-		}
+	if _, err := db.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
 	}
 	return pool
 }

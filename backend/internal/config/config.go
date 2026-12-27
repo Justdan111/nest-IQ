@@ -14,12 +14,19 @@ type Config struct {
 	DatabaseURL string
 	JWTSecret   string
 	SimMode     provider.SimMode
+	// ClientIPHeader is where the hosting proxy puts the caller's address.
+	ClientIPHeader string
 }
 
 // Load takes a lookup function instead of calling os.Getenv itself, so tests
 // can pass in fake values.
 func Load(getenv func(string) string) (Config, error) {
-	cfg := Config{Port: 8080, DatabaseURL: getenv("DATABASE_URL"), JWTSecret: getenv("JWT_SECRET")}
+	cfg := Config{
+		Port:           8080,
+		DatabaseURL:    getenv("DATABASE_URL"),
+		JWTSecret:      getenv("JWT_SECRET"),
+		ClientIPHeader: getenv("CLIENT_IP_HEADER"),
+	}
 
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is required")

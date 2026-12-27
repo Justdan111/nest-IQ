@@ -69,18 +69,36 @@ func TooManyRequests(w http.ResponseWriter, wait time.Duration) {
 	Error(w, http.StatusTooManyRequests, "rate_limited", "Too many attempts. Please wait and try again.")
 }
 
-// ClientIP identifies the direct caller for rate limiting. Behind a hosting
-// proxy that is the proxy itself, so this must change before the API is
-// deployed.
+// ClientIP returns a function that identifies a caller for rate limiting.
 //
+// Behind a hosting proxy every request comes from the proxy, which puts the
+// real address in a header. Name that header only if the proxy always replaces
+// it. Otherwise a caller could send a new address each time and never be
+// limited. An empty name means there is no proxy.
+//
+// If the header is missing or unclear, callers share the proxy's limit. That
+// is too strict rather than too loose.
+func ClientIP(header string) func(*http.Request) string {
+	return func(r *http.Request) string {
+		if header != "" {
+			if values := r.Header.Values(header); len(values) == 1 {
+				if addr, err := netip.ParseAddr(values[0]); err == nil {
+					return limitKey(addr)
+				}
+			}
+		}
+		addrPort, err := netip.ParseAddrPort(r.RemoteAddr)
+		if err != nil {
+			return r.RemoteAddr
+		}
+		return limitKey(addrPort.Addr())
+	}
+}
+
 // An IPv6 customer usually controls a whole /64 network, so that network is
 // the key. Otherwise each request could come from a new address.
-func ClientIP(r *http.Request) string {
-	addrPort, err := netip.ParseAddrPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-	addr := addrPort.Addr().Unmap().WithZone("")
+func limitKey(addr netip.Addr) string {
+	addr = addr.Unmap().WithZone("")
 	if addr.Is4() {
 		return addr.String()
 	}

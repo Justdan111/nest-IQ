@@ -12,7 +12,11 @@ docker compose down               # add -v to also delete the local database
 
 ## Settings
 
-`DATABASE_URL` and `JWT_SECRET` (at least 32 characters) are required; `PORT` defaults to 8080. Compose sets local values. For a deployed API, make the secret with `openssl rand -hex 32`.
+`DATABASE_URL` and `JWT_SECRET` (at least 32 characters) are required; `PORT` defaults to 8080. Compose sets local values.
+
+`CLIENT_IP_HEADER` names the header in which the hosting proxy puts the caller's address, such as `X-Real-IP`. Rate limits depend on it. Leave it empty when there is no proxy, and set it only if the proxy replaces whatever the caller sent.
+
+`/api migrate` applies the migrations built into the program, then exits. Run it before each deploy. For a deployed API, make the secret with `openssl rand -hex 32`.
 
 ## Tests
 

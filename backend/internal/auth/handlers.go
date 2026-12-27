@@ -31,15 +31,17 @@ const (
 type Handler struct {
 	logger       *slog.Logger
 	service      *Service
+	clientIP     func(*http.Request) string
 	byIP         *web.Limiter
 	byEmailAndIP *web.Limiter
 	byEmail      *web.Limiter
 }
 
-func NewHandler(logger *slog.Logger, service *Service) *Handler {
+func NewHandler(logger *slog.Logger, service *Service, clientIP func(*http.Request) string) *Handler {
 	return &Handler{
 		logger:       logger,
 		service:      service,
+		clientIP:     clientIP,
 		byIP:         web.NewLimiter(attemptsPerIP, ipWindow),
 		byEmailAndIP: web.NewLimiter(loginsPerEmailAndIP, loginWindow),
 		byEmail:      web.NewLimiter(loginsPerEmail, loginWindow),
@@ -101,7 +103,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		invalidCredentials(w) // no account can have these
 		return
 	}
-	sender := email + " " + web.ClientIP(r)
+	sender := email + " " + h.clientIP(r)
 	if ok, wait := h.byEmailAndIP.Allow(sender); !ok {
 		web.TooManyRequests(w, wait)
 		return
@@ -168,7 +170,7 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) limitByIP(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if ok, wait := h.byIP.Allow(web.ClientIP(r)); !ok {
+		if ok, wait := h.byIP.Allow(h.clientIP(r)); !ok {
 			web.TooManyRequests(w, wait)
 			return
 		}
