@@ -23,7 +23,6 @@ function ensureAndroidChannel() {
       {
         name: 'Scene schedules',
         importance: Notifications.AndroidImportance.DEFAULT,
-        sound: 'default',
       },
     ).then(() => undefined);
   }
