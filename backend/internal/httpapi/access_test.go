@@ -22,6 +22,7 @@ import (
 	"nestiq/backend/internal/provider"
 	"nestiq/backend/internal/realtime"
 	"nestiq/backend/internal/testdb"
+	"nestiq/backend/internal/web"
 )
 
 const testSecret = "0123456789abcdef0123456789abcdef"
@@ -45,7 +46,7 @@ func newSystem(t *testing.T) *system {
 	devices := device.NewService(log, pool, hub, func(string) (provider.Provider, error) {
 		return provider.NewSim(provider.SimNormal), nil
 	})
-	accountRoutes := auth.NewHandler(log, accounts)
+	accountRoutes := auth.NewHandler(log, accounts, web.ClientIP(""))
 	router := NewRouter(log, databaseUp,
 		accountRoutes.Routes,
 		home.NewHandler(log, pool, accountRoutes.RequireUser).Routes,

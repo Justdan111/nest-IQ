@@ -5,8 +5,12 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -o /api ./cmd/api
 
-# Only the binary ships: no shell, no package manager, not root.
-FROM gcr.io/distroless/static-debian12:nonroot
+# Alpine rather than an empty image, because the host may run the migrate
+# command through a shell. tzdata holds the time zones. Not root.
+FROM alpine:3.24
+RUN apk add --no-cache tzdata
 COPY --from=build /api /api
+USER nobody
 EXPOSE 8080
-ENTRYPOINT ["/api"]
+# CMD, not ENTRYPOINT, so the host can run "/api migrate" in its place.
+CMD ["/api"]

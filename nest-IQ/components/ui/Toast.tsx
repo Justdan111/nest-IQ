@@ -38,6 +38,9 @@ type ToastContextValue = {
   warning: (message: string, opts?: ToastOptions) => void;
 };
 
+/** Keeps messages clear of the floating tab bar: 64 high, 10 from the edge. */
+const TAB_BAR_SPACE = 64 + 10 + 12;
+
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 const TYPE_THEME: Record<ToastType, { bg: string; icon: keyof typeof Ionicons.glyphMap; tint: string }> = {
@@ -111,7 +114,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             right: 0,
             bottom: 0,
             paddingHorizontal: 20,
-            paddingBottom: 16,
+            paddingBottom: TAB_BAR_SPACE,
           }}
         >
           <Animated.View

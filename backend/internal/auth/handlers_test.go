@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"nestiq/backend/internal/testdb"
+	"nestiq/backend/internal/web"
 )
 
 type api struct {
@@ -33,7 +34,7 @@ func newAPI(t *testing.T) *api {
 		t.Fatal(err)
 	}
 	r := chi.NewRouter()
-	NewHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), service).Routes(r)
+	NewHandler(slog.New(slog.NewTextHandler(io.Discard, nil)), service, web.ClientIP("")).Routes(r)
 	return &api{t, pool, service, r}
 }
 
@@ -207,7 +208,7 @@ func TestLoginsPerEmailHaveACeiling(t *testing.T) {
 	if perAddress := attemptsPerIP * int(loginWindow/ipWindow); loginsPerEmail <= perAddress {
 		t.Fatalf("one address can send %d, enough to block an account at %d", perAddress, loginsPerEmail)
 	}
-	h := NewHandler(slog.New(slog.DiscardHandler), nil)
+	h := NewHandler(slog.New(slog.DiscardHandler), nil, web.ClientIP(""))
 	for range loginsPerEmail {
 		h.byEmail.Allow("dan@example.com")
 	}
