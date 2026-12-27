@@ -1,0 +1,59 @@
+openapi: 3.1.0
+info:
+  title: NestIQ API
+  version: 0.1.0
+servers:
+  - url: http://localhost:8080
+    description: Local development
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      security: []
+      summary: Is the process alive?
+      responses:
+        "200":
+          description: The process is running.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+  /readyz:
+    get:
+      operationId: getReadiness
+      security: []
+      summary: Can the service handle requests now?
+      responses:
+        "200":
+          description: The database is reachable and migrated.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ready }
+        "503":
+          description: The database is unreachable or not migrated.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+components:
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: Stable value for the app to check.
+            message:
+              type: string
+              description: Safe to show to a person.

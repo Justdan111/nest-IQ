@@ -1,0 +1,49 @@
+# Local development only. The password is not a secret: Postgres is reachable
+# from this computer alone.
+name: nestiq
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: nestiq
+      POSTGRES_PASSWORD: nestiq
+      POSTGRES_DB: nestiq
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # Postgres 18 moved its data; the older path was /var/lib/postgresql/data.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # -h makes it wait for the real server, not the temporary first-run one.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U nestiq -d nestiq"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  migrate:
+    image: ghcr.io/pressly/goose:v3.30.2
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: postgres://nestiq:nestiq@postgres:5432/nestiq?sslmode=disable
+      GOOSE_MIGRATION_DIR: /migrations
+    command: ["up"]
+    volumes:
+      - ./db/migrations:/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgres://nestiq:nestiq@postgres:5432/nestiq?sslmode=disable
+    ports:
+      # Open to the local network so a phone on the same Wi-Fi can reach it.
+      - "8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-data:

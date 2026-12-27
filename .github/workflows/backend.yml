@@ -1,0 +1,65 @@
+name: Backend
+on:
+  push:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+  pull_request:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+
+permissions:
+  contents: read
+
+env:
+  DATABASE_URL: postgres://nestiq:nestiq@localhost:5432/nestiq?sslmode=disable
+
+defaults:
+  run:
+    working-directory: backend
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: nestiq
+          POSTGRES_PASSWORD: nestiq
+          POSTGRES_DB: nestiq
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U nestiq"
+          --health-interval 2s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+          check-latest: true
+          cache-dependency-path: backend/go.sum
+      - name: Format
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: Vet
+        run: go vet ./...
+      - name: Migrate
+        run: >-
+          docker run --rm --network host -v "$PWD/db/migrations:/migrations:ro"
+          -e GOOSE_DRIVER=postgres -e GOOSE_DBSTRING="$DATABASE_URL"
+          -e GOOSE_MIGRATION_DIR=/migrations ghcr.io/pressly/goose:v3.30.2 up
+      - name: Test
+        run: go test -race ./...
+        env:
+          TEST_DATABASE_URL: ${{ env.DATABASE_URL }}
+
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+          check-latest: true
+          cache-dependency-path: backend/go.sum
+      - name: Generated code matches the SQL
+        run: docker run --rm -v "$PWD:/src" -w /src sqlc/sqlc:1.30.0 diff
+      - name: Known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
