@@ -38,6 +38,8 @@ services:
     build: .
     environment:
       DATABASE_URL: postgres://nestiq:nestiq@postgres:5432/nestiq?sslmode=disable
+      # Fine on this computer. A deployed API needs its own random value.
+      JWT_SECRET: local-development-only-not-a-real-secret
     ports:
       # Open to the local network so a phone on the same Wi-Fi can reach it.
       - "8080:8080"

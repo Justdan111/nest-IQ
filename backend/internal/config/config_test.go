@@ -5,7 +5,10 @@ import (
 	"testing"
 )
 
-const testURL = "postgres://nestiq:hunter2@localhost:5432/nestiq"
+const (
+	testURL    = "postgres://nestiq:hunter2@localhost:5432/nestiq"
+	testSecret = "0123456789abcdef0123456789abcdef"
+)
 
 // env builds a fake environment, so tests never touch the real one.
 func env(values map[string]string) func(string) string {
@@ -13,27 +16,29 @@ func env(values map[string]string) func(string) string {
 }
 
 func TestLoadDefaults(t *testing.T) {
-	cfg, err := Load(env(map[string]string{"DATABASE_URL": testURL}))
+	cfg, err := Load(env(map[string]string{"DATABASE_URL": testURL, "JWT_SECRET": testSecret}))
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if cfg.Port != 8080 || cfg.DatabaseURL != testURL {
+	if cfg.Port != 8080 || cfg.DatabaseURL != testURL || cfg.JWTSecret != testSecret {
 		t.Fatalf("got port %d and url %q", cfg.Port, cfg.DatabaseURL)
 	}
 }
 
 func TestLoadRejectsBadSettings(t *testing.T) {
 	tests := []struct {
-		name, port, url, wantInError string
+		name, port, url, secret, wantInError string
 	}{
-		{"missing database url", "", "", "DATABASE_URL"},
-		{"port is not a number", "abc", testURL, "PORT"},
-		{"port is zero", "0", testURL, "PORT"},
-		{"port is too large", "70000", testURL, "PORT"},
+		{"missing database url", "", "", testSecret, "DATABASE_URL"},
+		{"port is not a number", "abc", testURL, testSecret, "PORT"},
+		{"port is zero", "0", testURL, testSecret, "PORT"},
+		{"port is too large", "70000", testURL, testSecret, "PORT"},
+		{"missing secret", "", testURL, "", "JWT_SECRET"},
+		{"short secret", "", testURL, "hunter2", "JWT_SECRET"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := Load(env(map[string]string{"PORT": tt.port, "DATABASE_URL": tt.url}))
+			_, err := Load(env(map[string]string{"PORT": tt.port, "DATABASE_URL": tt.url, "JWT_SECRET": tt.secret}))
 			if err == nil {
 				t.Fatal("expected an error")
 			}
@@ -41,7 +46,7 @@ func TestLoadRejectsBadSettings(t *testing.T) {
 				t.Errorf("error %q does not mention %s", err, tt.wantInError)
 			}
 			if strings.Contains(err.Error(), "hunter2") {
-				t.Error("error leaks the database password")
+				t.Error("error leaks a secret")
 			}
 		})
 	}

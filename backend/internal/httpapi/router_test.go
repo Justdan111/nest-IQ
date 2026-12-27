@@ -11,9 +11,16 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"nestiq/backend/internal/auth"
 )
 
 func quietLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
+
+// These tests never reach the account routes, so the service can be empty.
+func newTestRouter(ready ReadyFunc) http.Handler {
+	return NewRouter(quietLogger(), ready, auth.NewHandler(quietLogger(), &auth.Service{}))
+}
 
 func databaseUp(context.Context) error { return nil }
 
@@ -36,7 +43,7 @@ func TestRoutes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			NewRouter(quietLogger(), tt.ready).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
+			newTestRouter(tt.ready).ServeHTTP(rec, httptest.NewRequest(tt.method, tt.path, nil))
 
 			if rec.Code != tt.wantStatus {
 				t.Errorf("status = %d, want %d", rec.Code, tt.wantStatus)
@@ -57,7 +64,7 @@ func TestReadyzGivesUpOnASlowDatabase(t *testing.T) {
 		hangs := func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }
 		start := time.Now()
 		rec := httptest.NewRecorder()
-		NewRouter(quietLogger(), hangs).ServeHTTP(rec, httptest.NewRequest("GET", "/readyz", nil))
+		newTestRouter(hangs).ServeHTTP(rec, httptest.NewRequest("GET", "/readyz", nil))
 
 		if rec.Code != http.StatusServiceUnavailable {
 			t.Errorf("status = %d, want 503", rec.Code)
@@ -71,7 +78,7 @@ func TestReadyzGivesUpOnASlowDatabase(t *testing.T) {
 func TestPanicBecomesJSON500(t *testing.T) {
 	panics := func(context.Context) error { panic("secret detail") }
 	rec := httptest.NewRecorder()
-	NewRouter(quietLogger(), panics).ServeHTTP(rec, httptest.NewRequest("GET", "/readyz", nil))
+	newTestRouter(panics).ServeHTTP(rec, httptest.NewRequest("GET", "/readyz", nil))
 
 	want := `{"error":{"code":"internal","message":"Something went wrong."}}`
 	if got := strings.TrimSpace(rec.Body.String()); rec.Code != 500 || got != want {

@@ -5,6 +5,8 @@ info:
 servers:
   - url: http://localhost:8080
     description: Local development
+security:
+  - accessToken: []
 paths:
   /healthz:
     get:
@@ -41,8 +43,153 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /v1/auth/register:
+    post:
+      operationId: register
+      summary: Create an account and sign in.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        "201":
+          description: The account exists and the caller is signed in.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/InvalidInput" }
+        "409":
+          description: "`email_taken`: an account already uses this email."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /v1/auth/login:
+    post:
+      operationId: login
+      summary: Sign in.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/InvalidInput" }
+        "401":
+          description: "`invalid_credentials`: the same reply for an unknown email and a wrong password."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /v1/auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Swap a refresh token for a new session.
+      description: Each refresh token works once. Using one twice signs out that whole sign-in.
+      security: []
+      requestBody: { $ref: "#/components/requestBodies/RefreshToken" }
+      responses:
+        "200":
+          description: A new session. The old refresh token no longer works.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/InvalidInput" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Sign out this phone.
+      description: Succeeds even if the token is unknown, so signing out never fails.
+      security: []
+      requestBody: { $ref: "#/components/requestBodies/RefreshToken" }
+      responses:
+        "204": { description: Signed out. }
+        "400": { $ref: "#/components/responses/InvalidInput" }
+  /v1/me:
+    get:
+      operationId: getMe
+      summary: The signed-in user.
+      responses:
+        "200":
+          description: The user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
 components:
+  securitySchemes:
+    accessToken: { type: http, scheme: bearer, bearerFormat: JWT }
+  requestBodies:
+    RefreshToken:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [refresh_token]
+            properties:
+              refresh_token: { type: string }
+  responses:
+    InvalidInput:
+      description: "`invalid_input`: the body is malformed, or `field` names what to fix."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: "`unauthorized`: the token is missing, expired or no longer valid."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    RateLimited:
+      description: "`rate_limited`: too many attempts."
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    User:
+      type: object
+      required: [id, name, email]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+    Session:
+      type: object
+      required: [user, access_token, expires_in, refresh_token]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        access_token: { type: string }
+        expires_in:
+          type: integer
+          description: Seconds until the access token expires. Not a clock time, because phone clocks can be wrong.
+        refresh_token: { type: string }
     Error:
       type: object
       required: [error]
@@ -57,3 +204,6 @@ components:
             message:
               type: string
               description: Safe to show to a person.
+            field:
+              type: string
+              description: The input to correct, when there is one.

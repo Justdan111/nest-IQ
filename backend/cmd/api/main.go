@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"nestiq/backend/internal/auth"
 	"nestiq/backend/internal/config"
 	"nestiq/backend/internal/httpapi"
 	"nestiq/backend/internal/store"
@@ -55,9 +56,14 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	accounts, err := auth.NewService(pool, auth.NewTokens(cfg.JWTSecret))
+	if err != nil {
+		return err
+	}
+
 	server := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           httpapi.NewRouter(logger, ready),
+		Handler:           httpapi.NewRouter(logger, ready, auth.NewHandler(logger, accounts)),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,

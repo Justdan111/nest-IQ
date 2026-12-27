@@ -8,3 +8,14 @@ sql:
         package: store
         out: internal/store
         sql_package: pgx/v5
+        # Plain Go types instead of pgtype wrappers.
+        overrides:
+          - db_type: uuid
+            go_type: { import: uuid, type: UUID }
+          - db_type: timestamptz
+            go_type: { import: time, type: Time }
+          - db_type: timestamptz
+            nullable: true
+            go_type: { import: time, type: Time, pointer: true }
+          - db_type: jsonb
+            go_type: { import: encoding/json, type: RawMessage }

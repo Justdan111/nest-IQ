@@ -5,13 +5,62 @@
 package store
 
 import (
-	"github.com/jackc/pgx/v5/pgtype"
+	"encoding/json"
+	"time"
+
+	"uuid"
 )
 
+type Connection struct {
+	ID        uuid.UUID
+	HomeID    uuid.UUID
+	Provider  string
+	Status    string
+	CreatedAt time.Time
+}
+
+type Device struct {
+	ID           uuid.UUID
+	HomeID       uuid.UUID
+	ConnectionID uuid.UUID
+	ExternalID   string
+	Type         string
+	Name         string
+	Capabilities json.RawMessage
+	State        json.RawMessage
+	Online       bool
+	LastSeenAt   *time.Time
+	CreatedAt    time.Time
+}
+
+type Home struct {
+	ID        uuid.UUID
+	Name      string
+	Timezone  string
+	CreatedAt time.Time
+}
+
+type HomeMember struct {
+	HomeID uuid.UUID
+	UserID uuid.UUID
+	Role   string
+}
+
+type RefreshToken struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	FamilyID  uuid.UUID
+	TokenHash []byte
+	ExpiresAt time.Time
+	UsedAt    *time.Time
+	RevokedAt *time.Time
+	CreatedAt time.Time
+}
+
 type User struct {
-	ID           pgtype.UUID
+	ID           uuid.UUID
 	Name         string
 	Email        string
 	PasswordHash string
-	CreatedAt    pgtype.Timestamptz
+	CreatedAt    time.Time
 }
