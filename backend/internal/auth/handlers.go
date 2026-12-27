@@ -51,7 +51,7 @@ func (h *Handler) Routes(r chi.Router) {
 	r.With(h.limitByIP).Post("/auth/login", h.login)
 	r.Post("/auth/refresh", h.refresh)
 	r.Post("/auth/logout", h.logout)
-	r.With(RequireUser(h.service.tokens)).Get("/me", h.me)
+	r.With(h.RequireUser).Get("/me", h.me)
 }
 
 func (h *Handler) register(w http.ResponseWriter, r *http.Request) {

@@ -45,10 +45,11 @@ func newSystem(t *testing.T) *system {
 	devices := device.NewService(log, pool, hub, func(string) (provider.Provider, error) {
 		return provider.NewSim(provider.SimNormal), nil
 	})
+	accountRoutes := auth.NewHandler(log, accounts)
 	router := NewRouter(log, databaseUp,
-		auth.NewHandler(log, accounts).Routes,
-		home.NewHandler(log, pool, tokens).Routes,
-		device.NewHandler(log, devices, tokens).Routes,
+		accountRoutes.Routes,
+		home.NewHandler(log, pool, accountRoutes.RequireUser).Routes,
+		device.NewHandler(log, devices, accountRoutes.RequireUser).Routes,
 		realtime.NewHandler(log, hub, tokens, accounts.SessionActive).Routes,
 	)
 	server := httptest.NewServer(router)
@@ -150,6 +151,12 @@ func TestAnotherUsersThingsAreInvisible(t *testing.T) {
 	s := newSystem(t)
 	alice, bob := s.person("alice@example.com"), s.person("bob@example.com")
 
+	// Bob on another phone, signed out while its access token is still fresh.
+	var signedOut auth.Session
+	_, body := s.call("POST", "/v1/auth/login", "", `{"email":"bob@example.com","password":"correct horse"}`)
+	json.Unmarshal([]byte(body), &signedOut)
+	s.call("POST", "/v1/auth/logout", "", `{"refresh_token":"`+signedOut.RefreshToken+`"}`)
+
 	// path and body point at Bob's things. A list that takes no id must simply
 	// not contain them.
 	tests := map[string]struct {
@@ -184,6 +191,9 @@ func TestAnotherUsersThingsAreInvisible(t *testing.T) {
 			}
 			if status, _ := s.call(method, tt.path, "", tt.body); status != 401 {
 				t.Errorf("signed out: got %d", status)
+			}
+			if status, _ := s.call(method, tt.path, signedOut.AccessToken, tt.body); status != 401 {
+				t.Errorf("after signing out: got %d", status)
 			}
 			// The same request works for Bob, so the 404 is about who asks.
 			if status, body := s.call(method, tt.path, bob.AccessToken, tt.body); status >= 300 {

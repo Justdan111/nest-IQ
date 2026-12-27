@@ -18,18 +18,18 @@ import (
 const commandsPerMinute = 120 // for one user
 
 type Handler struct {
-	logger  *slog.Logger
-	service *Service
-	tokens  *auth.Tokens
-	byUser  *web.Limiter
+	logger      *slog.Logger
+	service     *Service
+	requireUser func(http.Handler) http.Handler
+	byUser      *web.Limiter
 }
 
-func NewHandler(logger *slog.Logger, service *Service, tokens *auth.Tokens) *Handler {
-	return &Handler{logger: logger, service: service, tokens: tokens, byUser: web.NewLimiter(commandsPerMinute, time.Minute)}
+func NewHandler(logger *slog.Logger, service *Service, requireUser func(http.Handler) http.Handler) *Handler {
+	return &Handler{logger: logger, service: service, requireUser: requireUser, byUser: web.NewLimiter(commandsPerMinute, time.Minute)}
 }
 
 func (h *Handler) Routes(r chi.Router) {
-	signedIn := r.With(auth.RequireUser(h.tokens))
+	signedIn := r.With(h.requireUser)
 	signedIn.Get("/homes/{homeID}/devices", h.list)
 	signedIn.Post("/devices/{deviceID}/commands", h.send)
 }

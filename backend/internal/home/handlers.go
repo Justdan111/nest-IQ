@@ -15,17 +15,17 @@ import (
 )
 
 type Handler struct {
-	logger  *slog.Logger
-	queries *store.Queries
-	tokens  *auth.Tokens
+	logger      *slog.Logger
+	queries     *store.Queries
+	requireUser func(http.Handler) http.Handler
 }
 
-func NewHandler(logger *slog.Logger, pool *pgxpool.Pool, tokens *auth.Tokens) *Handler {
-	return &Handler{logger: logger, queries: store.New(pool), tokens: tokens}
+func NewHandler(logger *slog.Logger, pool *pgxpool.Pool, requireUser func(http.Handler) http.Handler) *Handler {
+	return &Handler{logger: logger, queries: store.New(pool), requireUser: requireUser}
 }
 
 func (h *Handler) Routes(r chi.Router) {
-	r.With(auth.RequireUser(h.tokens)).Get("/homes", h.list)
+	r.With(h.requireUser).Get("/homes", h.list)
 }
 
 type homeResponse struct {

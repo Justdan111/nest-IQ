@@ -71,14 +71,15 @@ func run(logger *slog.Logger) error {
 		}
 		return nil, fmt.Errorf("unknown provider %q", name)
 	})
+	accountRoutes := auth.NewHandler(logger, accounts)
 	go failInterruptedCommands(ctx, logger, devices, time.Now())
 
 	server := &http.Server{
 		Addr: fmt.Sprintf(":%d", cfg.Port),
 		Handler: httpapi.NewRouter(logger, ready,
-			auth.NewHandler(logger, accounts).Routes,
-			home.NewHandler(logger, pool, tokens).Routes,
-			device.NewHandler(logger, devices, tokens).Routes,
+			accountRoutes.Routes,
+			home.NewHandler(logger, pool, accountRoutes.RequireUser).Routes,
+			device.NewHandler(logger, devices, accountRoutes.RequireUser).Routes,
 			realtime.NewHandler(logger, hub, tokens, accounts.SessionActive).Routes,
 		),
 		ReadHeaderTimeout: 5 * time.Second,
