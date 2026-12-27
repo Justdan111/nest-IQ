@@ -15,6 +15,7 @@ import { useAppState } from '@/hooks/useAppState';
 import { useTheme } from '@/hooks/useTheme';
 import { Avatar } from '@/components/ui/Avatar';
 import { useToast } from '@/components/ui/Toast';
+import { signOut } from '@/src/lib/session';
 
 const { width } = Dimensions.get('window');
 const PANEL_WIDTH = Math.min(width * 0.82, 340);
@@ -57,16 +58,14 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
 
   const open = useCallback(() => {
     setRendered(true);
-    progress.value = withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) });
+    progress.set(withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) }));
   }, [progress]);
 
   const close = useCallback(() => {
-    progress.value = withTiming(
-      0,
-      { duration: 240, easing: Easing.in(Easing.cubic) },
-      (finished) => {
+    progress.set(
+      withTiming(0, { duration: 240, easing: Easing.in(Easing.cubic) }, (finished) => {
         if (finished) runOnJS(setRendered)(false);
-      },
+      }),
     );
   }, [progress]);
 
@@ -167,7 +166,9 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
               <View className="flex-1" />
 
               <Pressable
-                onPress={() => go('/(auth)/welcome')}
+                onPress={() => void signOut()}
+                accessibilityRole="button"
+                accessibilityLabel="Logout"
                 className="flex-row items-center py-4"
               >
                 <Ionicons name="log-out-outline" size={24} color={colors.text} />

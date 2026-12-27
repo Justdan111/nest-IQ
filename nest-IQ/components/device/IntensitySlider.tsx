@@ -51,11 +51,11 @@ export function IntensitySlider({ value, onChange, min = 0, max = 100 }: Props) 
 
   const pan = Gesture.Pan()
     .onBegin(() => {
-      start.value = offset.value;
+      start.set(offset.get());
     })
     .onUpdate((e) => {
       const next = clampOffset(start.value + e.translationX);
-      offset.value = next;
+      offset.set(next);
       runOnJS(reportValue)(next);
     });
 

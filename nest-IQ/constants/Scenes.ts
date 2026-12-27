@@ -21,7 +21,7 @@ export const SCENES: Scene[] = [
     id: '1',
     name: "Rise n' Shine",
     icon: 'sunny',
-    color: '#3B6FF0',
+    color: '#3A7AFF',
     status: 'Scheduled',
     trigger: { hour: 7, minute: 0, weekdays: ALL_WEEK },
   }),

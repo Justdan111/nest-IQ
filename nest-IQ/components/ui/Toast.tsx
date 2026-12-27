@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   Easing,
@@ -41,7 +41,7 @@ type ToastContextValue = {
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 const TYPE_THEME: Record<ToastType, { bg: string; icon: keyof typeof Ionicons.glyphMap; tint: string }> = {
-  info: { bg: '#1A1A1A', icon: 'information-circle', tint: '#3B6FF0' },
+  info: { bg: '#1A1A1A', icon: 'information-circle', tint: '#3A7AFF' },
   success: { bg: '#1A1A1A', icon: 'checkmark-circle', tint: '#3FBF7F' },
   error: { bg: '#1A1A1A', icon: 'alert-circle', tint: '#E24B4A' },
   warning: { bg: '#1A1A1A', icon: 'warning', tint: '#EF9F27' },
@@ -59,10 +59,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const dismiss = useCallback(() => {
-    opacity.value = withTiming(0, { duration: 160, easing: Easing.in(Easing.cubic) });
-    translateY.value = withTiming(20, { duration: 160 }, (finished) => {
-      if (finished) runOnJS(setToast)(null);
-    });
+    opacity.set(withTiming(0, { duration: 160, easing: Easing.in(Easing.cubic) }));
+    translateY.set(
+      withTiming(20, { duration: 160 }, (finished) => {
+        if (finished) runOnJS(setToast)(null);
+      }),
+    );
   }, [opacity, translateY]);
 
   const show = useCallback(
@@ -74,8 +76,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         type: opts?.type ?? 'info',
       };
       setToast(next);
-      opacity.value = withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) });
-      translateY.value = withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) });
+      opacity.set(withTiming(1, { duration: 180, easing: Easing.out(Easing.cubic) }));
+      translateY.set(withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) }));
       timerRef.current = setTimeout(dismiss, opts?.duration ?? 2600);
     },
     [opacity, translateY, dismiss],

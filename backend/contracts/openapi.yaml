@@ -5,6 +5,8 @@ info:
 servers:
   - url: http://localhost:8080
     description: Local development
+security:
+  - accessToken: []
 paths:
   /healthz:
     get:
@@ -41,8 +43,335 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+  /v1/auth/register:
+    post:
+      operationId: register
+      summary: Create an account and sign in.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 8, maxLength: 128 }
+      responses:
+        "201":
+          description: The account exists and the caller is signed in.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/InvalidInput" }
+        "409":
+          description: "`email_taken`: an account already uses this email."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /v1/auth/login:
+    post:
+      operationId: login
+      summary: Sign in.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string }
+                password: { type: string }
+      responses:
+        "200":
+          description: Signed in.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/InvalidInput" }
+        "401":
+          description: "`invalid_credentials`: the same reply for an unknown email and a wrong password."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /v1/auth/refresh:
+    post:
+      operationId: refreshSession
+      summary: Swap a refresh token for a new session.
+      description: Each refresh token works once. Using one twice signs out that whole sign-in.
+      security: []
+      requestBody: { $ref: "#/components/requestBodies/RefreshToken" }
+      responses:
+        "200":
+          description: A new session. The old refresh token no longer works.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/InvalidInput" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Sign out this phone.
+      description: Succeeds even if the token is unknown, so signing out never fails.
+      security: []
+      requestBody: { $ref: "#/components/requestBodies/RefreshToken" }
+      responses:
+        "204": { description: Signed out. }
+        "400": { $ref: "#/components/responses/InvalidInput" }
+  /v1/me:
+    get:
+      operationId: getMe
+      summary: The signed-in user.
+      responses:
+        "200":
+          description: The user.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/homes:
+    get:
+      operationId: listHomes
+      summary: The homes the caller belongs to.
+      responses:
+        "200":
+          description: The homes.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [homes]
+                properties:
+                  homes:
+                    type: array
+                    items: { $ref: "#/components/schemas/Home" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /v1/homes/{homeId}/devices:
+    get:
+      operationId: listDevices
+      summary: The devices in a home.
+      parameters:
+        - { name: homeId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The devices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [devices]
+                properties:
+                  devices:
+                    type: array
+                    items: { $ref: "#/components/schemas/Device" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v1/devices/{deviceId}/commands:
+    post:
+      operationId: sendCommand
+      summary: Ask a device to change.
+      description: >-
+        Replies before the device has acted. The outcome arrives over the
+        WebSocket as `command.result`, within about 5 seconds. Commands to one
+        device run in the order they arrive.
+      parameters:
+        - { name: deviceId, in: path, required: true, schema: { type: string, format: uuid } }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: >-
+            A new random value for each tap. Sending the same key again returns
+            the first command instead of running it twice.
+          schema: { type: string, minLength: 1, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [capability, value]
+              properties:
+                capability: { type: string, enum: [power] }
+                value: { type: boolean }
+      responses:
+        "202":
+          description: Accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Command" }
+        "400": { $ref: "#/components/responses/InvalidInput" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`idempotency_key_reused`: the key was used for a different command."
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /v1/ws:
+    get:
+      operationId: openLiveUpdates
+      summary: Live updates over a WebSocket.
+      description: >-
+        Send `ClientAuth` as the first message within 5 seconds. The server then
+        sends `LiveEvent` messages, starting with `ready`. Fetch the devices
+        after `ready`, so nothing is missed in between. The server closes with
+        code 4401 when the token is invalid, expired or signed out: refresh the
+        session, then reconnect.
+      security: []
+      responses:
+        "101": { description: Switched to a WebSocket. }
 components:
+  securitySchemes:
+    accessToken: { type: http, scheme: bearer, bearerFormat: JWT }
+  requestBodies:
+    RefreshToken:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [refresh_token]
+            properties:
+              refresh_token: { type: string }
+  responses:
+    InvalidInput:
+      description: "`invalid_input`: the body is malformed, or `field` names what to fix."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Unauthorized:
+      description: "`unauthorized`: the token is missing, expired or no longer valid."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: "`not_found`: it does not exist, or the caller has no access to it."
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    RateLimited:
+      description: "`rate_limited`: too many attempts."
+      headers:
+        Retry-After:
+          description: Seconds to wait.
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    User:
+      type: object
+      required: [id, name, email]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+    Home:
+      type: object
+      required: [id, name, timezone, role]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        timezone: { type: string }
+        role: { type: string, enum: [owner, member] }
+    DeviceState:
+      type: object
+      description: One key for each capability the device has.
+      properties:
+        power: { type: boolean }
+    Device:
+      type: object
+      required: [id, home_id, type, name, capabilities, state, online, version]
+      properties:
+        id: { type: string, format: uuid }
+        home_id: { type: string, format: uuid }
+        type: { type: string, enum: [light] }
+        name: { type: string }
+        capabilities:
+          type: array
+          items: { type: string }
+        state: { $ref: "#/components/schemas/DeviceState" }
+        online:
+          type: boolean
+          description: Whether the device can be reached. Not the same as switched on.
+        version:
+          type: integer
+          description: Goes up on every change. Ignore anything with a lower version than you have.
+    CommandError:
+      type: string
+      enum: [offline, timeout, failed, interrupted]
+    Command:
+      type: object
+      required: [id, device_id, status]
+      properties:
+        id: { type: string, format: uuid }
+        device_id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, done, failed] }
+        error: { $ref: "#/components/schemas/CommandError" }
+    ClientAuth:
+      type: object
+      required: [type, token]
+      properties:
+        type: { type: string, const: auth }
+        token: { type: string, description: An access token. }
+    LiveEvent:
+      oneOf:
+        - $ref: "#/components/schemas/ReadyEvent"
+        - $ref: "#/components/schemas/DeviceStateEvent"
+        - $ref: "#/components/schemas/DeviceOnlineEvent"
+        - $ref: "#/components/schemas/CommandResultEvent"
+    ReadyEvent:
+      type: object
+      required: [type]
+      properties:
+        type: { type: string, const: ready }
+    DeviceStateEvent:
+      type: object
+      required: [type, device_id, state, version]
+      properties:
+        type: { type: string, const: device.state }
+        device_id: { type: string, format: uuid }
+        state: { $ref: "#/components/schemas/DeviceState" }
+        version: { type: integer }
+    DeviceOnlineEvent:
+      type: object
+      required: [type, device_id, online, version]
+      properties:
+        type: { type: string, const: device.online }
+        device_id: { type: string, format: uuid }
+        online: { type: boolean }
+        version: { type: integer }
+    CommandResultEvent:
+      type: object
+      required: [type, command_id, device_id, status]
+      properties:
+        type: { type: string, const: command.result }
+        command_id: { type: string, format: uuid }
+        device_id: { type: string, format: uuid }
+        status: { type: string, enum: [done, failed] }
+        error: { $ref: "#/components/schemas/CommandError" }
+    Session:
+      type: object
+      required: [user, access_token, expires_in, refresh_token]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        access_token: { type: string }
+        expires_in:
+          type: integer
+          description: Seconds until the access token expires. Not a clock time, because phone clocks can be wrong.
+        refresh_token: { type: string }
     Error:
       type: object
       required: [error]
@@ -57,3 +386,6 @@ components:
             message:
               type: string
               description: Safe to show to a person.
+            field:
+              type: string
+              description: The input to correct, when there is one.

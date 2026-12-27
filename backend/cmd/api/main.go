@@ -14,8 +14,13 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"nestiq/backend/internal/auth"
 	"nestiq/backend/internal/config"
+	"nestiq/backend/internal/device"
+	"nestiq/backend/internal/home"
 	"nestiq/backend/internal/httpapi"
+	"nestiq/backend/internal/provider"
+	"nestiq/backend/internal/realtime"
 	"nestiq/backend/internal/store"
 )
 
@@ -55,9 +60,28 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	tokens, hub := auth.NewTokens(cfg.JWTSecret), realtime.NewHub()
+	accounts, err := auth.NewService(pool, tokens, hub.CloseSession)
+	if err != nil {
+		return err
+	}
+	devices := device.NewService(logger, pool, hub, func(name string) (provider.Provider, error) {
+		if name == "sim" {
+			return provider.NewSim(cfg.SimMode), nil
+		}
+		return nil, fmt.Errorf("unknown provider %q", name)
+	})
+	accountRoutes := auth.NewHandler(logger, accounts)
+	go failInterruptedCommands(ctx, logger, devices, time.Now())
+
 	server := &http.Server{
-		Addr:              fmt.Sprintf(":%d", cfg.Port),
-		Handler:           httpapi.NewRouter(logger, ready),
+		Addr: fmt.Sprintf(":%d", cfg.Port),
+		Handler: httpapi.NewRouter(logger, ready,
+			accountRoutes.Routes,
+			home.NewHandler(logger, pool, accountRoutes.RequireUser).Routes,
+			device.NewHandler(logger, devices, accountRoutes.RequireUser).Routes,
+			realtime.NewHandler(logger, hub, tokens, accounts.SessionActive).Routes,
+		),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      15 * time.Second,
@@ -83,7 +107,12 @@ func run(logger *slog.Logger) error {
 	// ctx is already cancelled, so shutdown needs a fresh one.
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
-	if err := server.Shutdown(shutdownCtx); err != nil {
+	// First stop taking requests, then let commands finish, and only then
+	// disconnect the phones, so they still hear the results.
+	err = server.Shutdown(shutdownCtx)
+	devices.Shutdown(shutdownCtx)
+	hub.Shutdown(shutdownCtx)
+	if err != nil {
 		return fmt.Errorf("shut down: %w", err)
 	}
 	if err := <-serverErr; !errors.Is(err, http.ErrServerClosed) {
@@ -91,4 +120,21 @@ func run(logger *slog.Logger) error {
 	}
 	logger.Info("stopped")
 	return nil
+}
+
+// failInterruptedCommands keeps trying, because the database may start later
+// than the API.
+func failInterruptedCommands(ctx context.Context, logger *slog.Logger, devices *device.Service, startedAt time.Time) {
+	for {
+		err := devices.FailInterrupted(ctx, startedAt)
+		if err == nil || ctx.Err() != nil {
+			return
+		}
+		logger.Warn("could not fail interrupted commands, will retry", "error", err)
+		select {
+		case <-time.After(5 * time.Second):
+		case <-ctx.Done():
+			return
+		}
+	}
 }

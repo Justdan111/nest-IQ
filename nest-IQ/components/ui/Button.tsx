@@ -1,6 +1,7 @@
 import { Pressable, Text, ActivityIndicator, View } from 'react-native';
 import type { PressableProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '@/hooks/useTheme';
 
 type Variant = 'primary' | 'outline' | 'ghost';
 
@@ -21,6 +22,8 @@ export function Button({
   disabled,
   ...rest
 }: Props) {
+  const { colors } = useTheme();
+  const contentColor = variant === 'primary' ? 'white' : colors.primary;
   const base = 'rounded-full py-4 items-center justify-center flex-row';
   const styles: Record<Variant, { bg: string; text: string }> = {
     primary: { bg: 'bg-primary active:bg-primaryDark', text: 'text-white' },
@@ -34,18 +37,21 @@ export function Button({
   return (
     <Pressable
       disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       className={`${base} ${styles[variant].bg} ${fullWidth ? 'w-full' : ''} ${disabled ? 'opacity-50' : ''}`}
       {...rest}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'primary' ? '#fff' : '#3B6FF0'} />
+        <ActivityIndicator color={contentColor} />
       ) : (
         <View className="flex-row items-center gap-2">
           {icon ? (
             <Ionicons
               name={icon}
               size={18}
-              color={variant === 'primary' ? '#fff' : '#3B6FF0'}
+              color={contentColor}
             />
           ) : null}
           <Text className={`${styles[variant].text} font-semibold text-base`}>

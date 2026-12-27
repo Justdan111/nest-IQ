@@ -2,20 +2,16 @@ import { FlatList, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppState } from '@/hooks/useAppState';
-import { useDevices } from '@/hooks/useDevices';
 import { useRooms } from '@/hooks/useRooms';
 import { HomeHeader } from '@/components/home/HomeHeader';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { CategoryCard } from '@/components/ui/CategoryCard';
-import { DeviceToggleRow } from '@/components/ui/DeviceToggleRow';
+import { HomeDevices } from '@/src/features/devices/HomeDevices';
 
 export default function HomeScreen() {
   const router = useRouter();
   const { user } = useAppState();
-  const { devices, toggleDevice } = useDevices();
   const { rooms, categories } = useRooms();
-
-  const frequentlyUsed = devices.slice(0, 4);
 
   const roomsByCategory = (categoryId: string) =>
     rooms.filter((r) => r.categoryId === categoryId).length;
@@ -63,11 +59,7 @@ export default function HomeScreen() {
 
         <View className="px-5 mt-4">
           <SectionHeader title="Frequently Used" actionLabel="See All" />
-          <View className="gap-3">
-            {frequentlyUsed.map((d) => (
-              <DeviceToggleRow key={d.id} device={d} onToggle={toggleDevice} />
-            ))}
-          </View>
+          <HomeDevices />
         </View>
       </ScrollView>
     </SafeAreaView>

@@ -20,7 +20,7 @@ export function DeviceToggleRow({ device, onToggle, onPress }: Props) {
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   useEffect(() => {
-    scale.value = withSpring(device.isOn ? 1 : 0.98, { damping: 14 });
+    scale.set(withSpring(device.isOn ? 1 : 0.98, { damping: 14 }));
   }, [device.isOn, scale]);
 
   const active = device.isOn;
@@ -39,15 +39,28 @@ export function DeviceToggleRow({ device, onToggle, onPress }: Props) {
             {device.status}
           </Text>
         </View>
-        <LabeledToggle value={device.isOn} onPress={() => onToggle(device.id)} />
+        <LabeledToggle value={device.isOn} label={device.name} onPress={() => onToggle(device.id)} />
       </Pressable>
     </Animated.View>
   );
 }
 
-export function LabeledToggle({ value, onPress }: { value: boolean; onPress: () => void }) {
+export function LabeledToggle({
+  value,
+  label,
+  onPress,
+}: {
+  value: boolean;
+  /** What it switches, for screen readers. */
+  label: string;
+  onPress: () => void;
+}) {
   return (
     <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value }}
+      hitSlop={6} // 32 high plus 6 on both sides is the 44 point minimum
       onPress={() => {
         // Quick selection buzz on every state flip — feels like a real switch.
         haptic('selection');

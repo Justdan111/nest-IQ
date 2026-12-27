@@ -17,7 +17,7 @@
   }
 
   .dark:root {
-    --color-background: 10 10 10;
+    --color-background: 0 0 0;
     --color-surface: 26 26 26;
     --color-surface-alt: 36 36 36;
     --color-border: 42 42 42;

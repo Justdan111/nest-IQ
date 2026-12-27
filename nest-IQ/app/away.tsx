@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -58,7 +58,7 @@ export default function AwayModeScreen() {
           {/* Lock badge */}
           <View
             className="w-14 h-14 rounded-full bg-primary items-center justify-center"
-            style={{ marginTop: -28, borderWidth: 4, borderColor: '#0A0A0A' }}
+            style={{ marginTop: -28, borderWidth: 4, borderColor: '#000000' }}
           >
             <Ionicons name="lock-closed" size={22} color="#fff" />
           </View>

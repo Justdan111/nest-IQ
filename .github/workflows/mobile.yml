@@ -1,0 +1,38 @@
+name: Mobile
+on:
+  push:
+    branches: [main]
+    paths: ["nest-IQ/**", "backend/contracts/**", ".github/workflows/mobile.yml"]
+  pull_request:
+    paths: ["nest-IQ/**", "backend/contracts/**", ".github/workflows/mobile.yml"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: nest-IQ
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: nest-IQ/package-lock.json
+      - run: npm ci
+      - name: Types
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Test
+        run: npm test
+      - name: API types match the contract
+        run: npm run api:types && git diff --exit-code src/lib/api-types.ts
+      # react-native-svg has two high findings with no compatible fix yet, so only
+      # critical ones fail the build. Tighten to "high" once it updates.
+      - name: Known vulnerabilities
+        run: npm audit --omit=dev --audit-level=critical

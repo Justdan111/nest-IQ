@@ -61,7 +61,7 @@ export function SlideItem({ slide, index, footer }: Props) {
               <View
                 className="flex-1 rounded-2xl"
                 style={{
-                  backgroundColor: ['#3B6FF0', '#EF9F27', '#C97E8A', '#1A1A1A'][i],
+                  backgroundColor: ['#3A7AFF', '#EF9F27', '#C97E8A', '#1A1A1A'][i],
                   opacity: 0.85,
                 }}
               />

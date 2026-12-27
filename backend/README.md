@@ -10,6 +10,10 @@ docker compose logs -f api
 docker compose down               # add -v to also delete the local database
 ```
 
+## Settings
+
+`DATABASE_URL` and `JWT_SECRET` (at least 32 characters) are required; `PORT` defaults to 8080. Compose sets local values. For a deployed API, make the secret with `openssl rand -hex 32`.
+
 ## Tests
 
 ```sh
@@ -17,7 +21,7 @@ go vet ./...
 TEST_DATABASE_URL='postgres://nestiq:nestiq@localhost:5432/nestiq?sslmode=disable' go test -race ./...
 ```
 
-Without `TEST_DATABASE_URL` the database tests are skipped.
+Each database test creates its own temporary database, so your local data is not touched. Without `TEST_DATABASE_URL` they are skipped.
 
 ## Changing the database
 

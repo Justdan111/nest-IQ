@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Dimensions,
   FlatList,
@@ -6,7 +6,7 @@ import {
   Modal,
   Pressable,
   View,
-  type ViewToken,
+  type ListViewToken,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -37,17 +37,21 @@ export function ImageViewer({
   const [activeIndex, setActiveIndex] = useState(initialIndex);
 
   // Reset when the modal opens so the index reflects the requested item.
-  useEffect(() => {
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
     if (visible) setActiveIndex(initialIndex);
-  }, [visible, initialIndex]);
+  }
 
-  const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  // FlatList throws if this function changes, so it must stay stable.
+  const onViewableItemsChanged = useCallback(
+    ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
       if (viewableItems[0]?.index != null) {
         setActiveIndex(viewableItems[0].index);
       }
     },
-  ).current;
+    [],
+  );
 
   return (
     <Modal
@@ -158,7 +162,7 @@ function VideoPage({
         player={player}
         style={{ width, height }}
         contentFit="contain"
-        allowsFullscreen
+        fullscreenOptions={{ enable: true }}
         nativeControls
       />
     </View>

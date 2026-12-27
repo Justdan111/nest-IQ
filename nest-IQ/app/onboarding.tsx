@@ -1,19 +1,16 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
-  Dimensions,
   FlatList,
   Pressable,
   Text,
   View,
-  type ViewToken,
+  type ListViewToken,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DotIndicator } from '@/components/onboarding/DotIndicator';
 import { SlideItem, type Slide } from '@/components/onboarding/SlideItem';
-
-const { width } = Dimensions.get('window');
 
 const SLIDES: Slide[] = [
   {
@@ -59,13 +56,15 @@ export default function OnboardingScreen() {
 
   const skip = () => router.replace('/(auth)/welcome');
 
-  const onViewableItemsChanged = useRef(
-    ({ viewableItems }: { viewableItems: ViewToken[] }) => {
+  // FlatList throws if this function changes, so it must stay stable.
+  const onViewableItemsChanged = useCallback(
+    ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
       if (viewableItems[0]?.index != null) {
         setIndex(viewableItems[0].index);
       }
     },
-  ).current;
+    [],
+  );
 
   return (
     <View className="flex-1 bg-black">
@@ -87,7 +86,7 @@ export default function OnboardingScreen() {
                 <DotIndicator count={SLIDES.length} activeIndex={index} />
                 <Pressable
                   onPress={goNext}
-                  className="w-14 h-14 rounded-full bg-[#3B6FF0] items-center justify-center"
+                  className="w-14 h-14 rounded-full bg-[#3A7AFF] items-center justify-center"
                 >
                   <Ionicons name="arrow-forward" size={22} color="#fff" />
                 </Pressable>

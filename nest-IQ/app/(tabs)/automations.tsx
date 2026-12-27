@@ -40,16 +40,16 @@ type SceneAction = { sceneId: string } | null;
 // Tint each device's confirmation-card icon by type so the review grid feels
 // "characterized" like the mockup (lock = amber, camera = blue, …).
 const TYPE_TINT: Record<NonNullable<Device['type']>, { bg: string; fg: string }> = {
-  ac: { bg: '#1F2A4A', fg: '#3B6FF0' },
+  ac: { bg: '#1F2A4A', fg: '#3A7AFF' },
   light: { bg: '#3A2F12', fg: '#EF9F27' },
   fan: { bg: '#3A1F26', fg: '#C97E8A' },
   speaker: { bg: '#0F2F2D', fg: '#3FBF7F' },
-  camera: { bg: '#1F2A4A', fg: '#3B6FF0' },
+  camera: { bg: '#1F2A4A', fg: '#3A7AFF' },
   lock: { bg: '#3A2F12', fg: '#EF9F27' },
 };
 
 // Round-robin colors assigned to user-created scenes for the Today's grid.
-const SCENE_PALETTE = ['#1A1A1A', '#3B6FF0', '#C97E8A', '#5A8C95'];
+const SCENE_PALETTE = ['#1A1A1A', '#3A7AFF', '#C97E8A', '#5A8C95'];
 
 // WheelPicker values for the schedule time row.
 const HOURS = range2(1, 12);
@@ -538,7 +538,7 @@ function SceneDeviceRow({
           {selected ? 'Always' : device.status}
         </Text>
       </View>
-      <LabeledToggle value={selected} onPress={onToggle} />
+      <LabeledToggle value={selected} label={device.name} onPress={onToggle} />
     </View>
   );
 }
@@ -562,7 +562,7 @@ function ConfirmedDeviceCard({ device }: { device: Device }) {
       </View>
       <Text className="text-text font-bold text-base">{device.name}</Text>
       <Text className="text-textSecondary text-xs mt-1 mb-3">connected</Text>
-      <LabeledToggle value onPress={() => {}} />
+      <LabeledToggle value label={device.name} onPress={() => {}} />
     </View>
   );
 }

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, View, } from 'react-native';
-import type { View as RNView } from 'react-native';
+import type { ViewInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { EnergyBar } from '@/components/statistic/EnergyBar';
 import { ConsumptionRow } from '@/components/statistic/ConsumptionRow';
@@ -60,7 +60,7 @@ const CONSUMPTION = [
   {
     name: 'Homepod',
     icon: 'radio' as const,
-    iconColor: '#3B6FF0',
+    iconColor: '#3A7AFF',
     deviceCount: 1,
     kwh: 20,
   },
@@ -94,7 +94,7 @@ export default function StatisticScreen() {
           </View>
           <View className="flex-1 bg-surface rounded-2xl p-4 flex-row items-center">
             <View className="w-11 h-11 rounded-full bg-primary/15 items-center justify-center">
-              <Ionicons name="flash" size={22} color="#3B6FF0" />
+              <Ionicons name="flash" size={22} color="#3A7AFF" />
             </View>
             <View className="ml-3">
               <Text className="text-text text-lg font-bold">99 kWh</Text>
@@ -140,7 +140,7 @@ function PeriodDropdown({
   onChange: (next: Period) => void;
 }) {
   const { colors } = useTheme();
-  const anchorRef = useRef<RNView>(null);
+  const anchorRef = useRef<ViewInstance>(null);
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<{ x: number; y: number; w: number } | null>(
     null,

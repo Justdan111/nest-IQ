@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+
+	"nestiq/backend/internal/web"
 )
 
 // ReadyFunc returns nil when the service can do useful work.
@@ -19,7 +21,7 @@ type statusResponse struct {
 // handleHealthz answers "is the process alive?". It does not touch the
 // database: restarting the API would not fix a database that is down.
 func handleHealthz(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, statusResponse{Status: "ok"})
+	web.JSON(w, http.StatusOK, statusResponse{Status: "ok"})
 }
 
 // handleReadyz answers "can it serve requests now?".
@@ -31,9 +33,9 @@ func handleReadyz(logger *slog.Logger, ready ReadyFunc) http.HandlerFunc {
 		if err := ready(ctx); err != nil {
 			// The cause goes to our log, never to the caller.
 			logger.WarnContext(ctx, "not ready", "error", err)
-			writeError(w, http.StatusServiceUnavailable, "not_ready", "The service is not ready.")
+			web.Error(w, http.StatusServiceUnavailable, "not_ready", "The service is not ready.")
 			return
 		}
-		writeJSON(w, http.StatusOK, statusResponse{Status: "ready"})
+		web.JSON(w, http.StatusOK, statusResponse{Status: "ready"})
 	}
 }
