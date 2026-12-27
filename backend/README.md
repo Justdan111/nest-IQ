@@ -16,7 +16,7 @@ docker compose down               # add -v to also delete the local database
 
 `CLIENT_IP_HEADER` names the header in which the hosting proxy puts the caller's address, such as `CF-Connecting-IP` on Render. Rate limits depend on it. Leave it empty when there is no proxy, and set it only if the proxy replaces whatever the caller sent.
 
-`/api migrate` applies the migrations built into the program, then exits. Run it before each deploy. [`render.yaml`](../render.yaml) does this on Render. For a deployed API, make the secret with `openssl rand -hex 32`.
+`/api migrate` applies the migrations built into the program, then exits. The Docker image does this each time it starts. For a deployed API, make the secret with `openssl rand -hex 32`.
 
 ## Tests
 

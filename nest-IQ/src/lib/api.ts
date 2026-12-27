@@ -2,7 +2,10 @@ import Constants from 'expo-constants';
 import type { components, operations } from './api-types';
 
 const API_PORT = 8080;
-const TIMEOUT_MS = 8000;
+// Long, because the free host puts the API to sleep and takes about a minute to
+// wake it. Giving up on a token refresh that the server still completes would
+// sign the person out.
+const TIMEOUT_MS = 90_000;
 
 type ErrorBody = components['schemas']['Error'];
 export type Health = operations['getHealth']['responses'][200]['content']['application/json'];
