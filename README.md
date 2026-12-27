@@ -32,6 +32,7 @@ The API replies "accepted" before the light has acted, and the result follows ov
 | [`nest-IQ/`](nest-IQ) | Mobile app: Expo SDK 58, React Native, TypeScript, Expo Router, NativeWind, TanStack Query |
 | [`backend/`](backend) | API: Go 1.27, chi, pgx, sqlc, PostgreSQL 18. Has its own [README](backend/README.md) |
 | [`backend/contracts/openapi.yaml`](backend/contracts/openapi.yaml) | The API contract. The app's types are generated from it |
+| [`render.yaml`](render.yaml) | Describes the hosted API and database for Render |
 | [`.github/workflows/`](.github/workflows) | Checks that run on each pull request |
 
 ## Run it
