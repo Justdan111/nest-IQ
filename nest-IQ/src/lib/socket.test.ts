@@ -73,6 +73,31 @@ it('gets a new token and reconnects at once when the token expires', async () =>
   expect(sockets()).toHaveLength(2);
 });
 
+// Some hosting proxies drop the close code, so the server also says it in a message.
+it('acts on the closing message without waiting for the connection to end', async () => {
+  sockets()[0].ready();
+  onEvent.mockClear();
+  sockets()[0].onmessage?.({ data: '{"type":"closing","code":4401}' });
+  await settle();
+  expect(sockets()[0].closed).toBe(true);
+  expect(getToken).toHaveBeenLastCalledWith('token-1');
+  expect(sockets()).toHaveLength(2);
+  expect(onEvent).not.toHaveBeenCalled();
+  sockets()[0].onclose?.({ code: 1006 }); // the real end, 20 seconds later
+  await jest.advanceTimersByTimeAsync(5000);
+  expect(sockets()).toHaveLength(2);
+});
+
+it('waits before returning to a server that is restarting', async () => {
+  sockets()[0].ready();
+  sockets()[0].onmessage?.({ data: '{"type":"closing","code":1001}' });
+  await settle();
+  expect(onConnected).toHaveBeenLastCalledWith(false);
+  expect(sockets()).toHaveLength(1);
+  await jest.advanceTimersByTimeAsync(1000);
+  expect(sockets()).toHaveLength(2);
+});
+
 it('does not hammer a server that refuses every token', async () => {
   sockets()[0].onclose?.({ code: 4401 });
   await settle();

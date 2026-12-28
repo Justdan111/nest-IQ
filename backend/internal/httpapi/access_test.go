@@ -237,6 +237,20 @@ func TestBothPhonesSeeTheChangeAndStrangersDoNot(t *testing.T) {
 	}
 }
 
+// expectClosing checks that the phone is told why in a message, and only then
+// disconnected. Some hosting proxies drop the close code.
+func expectClosing(t *testing.T, conn *websocket.Conn) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	if _, data, err := conn.Read(ctx); string(data) != `{"type":"closing","code":4401}` {
+		t.Errorf("got %q, %v", data, err)
+	}
+	if _, data, err := conn.Read(ctx); websocket.CloseStatus(err) != realtime.CloseUnauthorized {
+		t.Errorf("after the message: got %q, %v", data, err)
+	}
+}
+
 func TestSocketNeedsAValidToken(t *testing.T) {
 	t.Parallel()
 	s := newSystem(t)
@@ -253,10 +267,7 @@ func TestSocketNeedsAValidToken(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			conn := s.dial()
 			conn.Write(t.Context(), websocket.MessageText, []byte(message))
-			_, data, err := conn.Read(t.Context())
-			if websocket.CloseStatus(err) != realtime.CloseUnauthorized {
-				t.Errorf("got %q, %v", data, err)
-			}
+			expectClosing(t, conn)
 		})
 	}
 }
@@ -286,9 +297,7 @@ func TestSignOutClosesOnlyThatPhone(t *testing.T) {
 	phoneA, phoneB := s.connect(alice.AccessToken), s.connect(second.AccessToken)
 
 	s.call("POST", "/v1/auth/logout", "", `{"refresh_token":"`+alice.RefreshToken+`"}`)
-	if _, _, err := phoneA.Read(t.Context()); websocket.CloseStatus(err) != realtime.CloseUnauthorized {
-		t.Errorf("phone A: %v", err)
-	}
+	expectClosing(t, phoneA)
 	s.call("POST", "/v1/devices/"+alice.light+"/commands", second.AccessToken, turnOn)
 	if e := s.read(phoneB); e["type"] != "device.state" {
 		t.Errorf("phone B got %v", e)
@@ -308,9 +317,7 @@ func TestSocketClosesWhenTheTokenExpires(t *testing.T) {
 		t.Fatal(err)
 	}
 	conn := s.connect(short)
-	if _, _, err := conn.Read(t.Context()); websocket.CloseStatus(err) != realtime.CloseUnauthorized {
-		t.Errorf("got %v", err)
-	}
+	expectClosing(t, conn)
 }
 
 func TestReusedRefreshTokenClosesTheSocket(t *testing.T) {
@@ -325,9 +332,5 @@ func TestReusedRefreshTokenClosesTheSocket(t *testing.T) {
 	if status, _ := s.call("POST", "/v1/auth/refresh", "", refresh); status != 401 {
 		t.Fatalf("reuse: %d", status)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-	defer cancel()
-	if _, _, err := phone.Read(ctx); websocket.CloseStatus(err) != realtime.CloseUnauthorized {
-		t.Errorf("got %v", err)
-	}
+	expectClosing(t, phone)
 }
