@@ -1,4 +1,4 @@
-import { ApiError, getHealth, resolveApiUrl } from './api';
+import { ApiError, getHealth, request, resolveApiUrl } from './api';
 
 const fetchMock = jest.fn();
 
@@ -41,5 +41,31 @@ describe('getHealth', () => {
     const error = await getHealth().catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ code: 'unreachable' });
+  });
+});
+
+describe('a server that is slow to wake', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    fetchMock.mockImplementation(
+      (_url, { signal }: RequestInit) =>
+        new Promise((resolve, reject) => {
+          signal!.addEventListener('abort', () => reject(new Error('aborted')));
+          setTimeout(() => resolve(reply(200, '{"status":"ok"}')), 60_000);
+        }),
+    );
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('waits a minute for it', async () => {
+    const health = getHealth();
+    await jest.advanceTimersByTimeAsync(60_000);
+    await expect(health).resolves.toEqual({ status: 'ok' });
+  });
+
+  it('gives up earlier when the caller asks for it', async () => {
+    const result = expect(request('/healthz', { timeoutMs: 5000 })).rejects.toMatchObject({ code: 'unreachable' });
+    await jest.advanceTimersByTimeAsync(5000);
+    await result;
   });
 });
