@@ -224,16 +224,26 @@ export interface components {
         /** @description One key for each capability the device has. */
         DeviceState: {
             power?: boolean;
+            brightness?: number;
+            /** @description In °C. */
+            target_temp?: number;
+            mode?: components["schemas"]["AcMode"];
         };
+        /** @enum {string} */
+        AcMode: "cool" | "heat" | "fan" | "auto";
         Device: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             home_id: string;
             /** @enum {string} */
-            type: "light";
+            type: "light" | "ac";
             name: string;
             capabilities: string[];
+            /** @description The choices this device offers. */
+            options: {
+                mode?: components["schemas"]["AcMode"][];
+            };
             state: components["schemas"]["DeviceState"];
             /** @description Whether the device can be reached. Not the same as switched on. */
             online: boolean;
@@ -628,8 +638,9 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    capability: "power";
-                    value: boolean;
+                    capability: "power" | "brightness" | "target_temp" | "mode";
+                    /** @description `power` true or false; `brightness` 1 to 100, which also switches the light on; `target_temp` 16 to 30 °C; `mode` one of the device's `options.mode`. */
+                    value: boolean | number | string;
                 };
             };
         };

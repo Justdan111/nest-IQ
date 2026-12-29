@@ -8,8 +8,15 @@ INSERT INTO home_members (home_id, user_id, role) VALUES ($1, $2, $3);
 INSERT INTO connections (home_id, provider) VALUES ($1, $2) RETURNING id;
 
 -- name: CreateDevice :exec
-INSERT INTO devices (home_id, connection_id, external_id, type, name, capabilities, state)
-VALUES ($1, $2, $3, $4, $5, $6, $7);
+INSERT INTO devices (home_id, connection_id, external_id, type, name, capabilities, options, state)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+
+-- name: HasConnection :one
+SELECT EXISTS (SELECT 1 FROM connections WHERE home_id = @home_id AND provider = @provider);
+
+-- name: ListRealConnections :many
+-- Simulated devices never change by themselves, so nobody needs to listen.
+SELECT id, provider FROM connections WHERE provider <> 'sim';
 
 -- name: ListHomes :many
 SELECT h.id, h.name, h.timezone, m.role

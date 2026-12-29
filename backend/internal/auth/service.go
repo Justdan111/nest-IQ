@@ -3,7 +3,6 @@ package auth
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"nestiq/backend/internal/connection"
 	"nestiq/backend/internal/provider"
 	"nestiq/backend/internal/store"
 )
@@ -99,31 +99,8 @@ func createStarterHome(ctx context.Context, q *store.Queries, userID uuid.UUID) 
 	if err := q.AddHomeMember(ctx, store.AddHomeMemberParams{HomeID: homeID, UserID: userID, Role: "owner"}); err != nil {
 		return err
 	}
-	connectionID, err := q.CreateConnection(ctx, store.CreateConnectionParams{HomeID: homeID, Provider: "sim"})
-	if err != nil {
-		return err
-	}
-	devices, err := provider.NewSim(provider.SimNormal).Discover(ctx)
-	if err != nil {
-		return err
-	}
-	for _, d := range devices {
-		capabilities, err := json.Marshal(d.Capabilities)
-		if err != nil {
-			return err
-		}
-		state, err := json.Marshal(d.State)
-		if err != nil {
-			return err
-		}
-		if err := q.CreateDevice(ctx, store.CreateDeviceParams{
-			HomeID: homeID, ConnectionID: connectionID, ExternalID: d.ExternalID,
-			Type: d.Type, Name: d.Name, Capabilities: capabilities, State: state,
-		}); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err = connection.Add(ctx, q, homeID, "sim", provider.NewSim(provider.SimNormal))
+	return err
 }
 
 func (s *Service) Login(ctx context.Context, email, password string) (Session, error) {

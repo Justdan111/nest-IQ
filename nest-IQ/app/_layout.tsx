@@ -25,6 +25,7 @@ const queryClient = new QueryClient();
 const SIGNED_IN_ROUTES = [
   '(tabs)',
   'away',
+  'device/[id]',
   'devices/add',
   'devices/control/ac',
   'devices/control/light',

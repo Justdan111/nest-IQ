@@ -8,6 +8,8 @@ import { HomeDevices } from './HomeDevices';
 import { startLiveUpdates, useLive } from './live';
 import type { Device } from './devices';
 
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'key' }));
 jest.mock('@/utils/haptics', () => ({ haptic: jest.fn() }));
 jest.mock('@/src/lib/session', () => ({ authRequest: jest.fn(), getAccessToken: jest.fn() }));
@@ -22,7 +24,7 @@ jest.mock('@/src/lib/socket', () => ({
 }));
 
 const lamp: Device = {
-  id: 'd1', home_id: 'h1', type: 'light', name: 'Lamp', capabilities: ['power'],
+  id: 'd1', home_id: 'h1', type: 'light', name: 'Lamp', capabilities: ['power'], options: {},
   state: { power: false }, online: true, version: 1,
 };
 let devices: Device[];
@@ -112,4 +114,11 @@ it('leaves nothing behind for the next account', async () => {
   await screen.findByText('Lamp');
   await act(async () => stop());
   expect(client.getQueryData(['devices'])).toBeUndefined();
+});
+
+it('opens the controls of a device', async () => {
+  devices = [{ ...lamp, state: { power: true, brightness: 40 } }];
+  await open();
+  await fireEvent.press(await screen.findByRole('button', { name: 'Lamp, On · 40%' }));
+  expect(mockPush).toHaveBeenCalledWith('/device/d1');
 });

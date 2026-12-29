@@ -65,3 +65,16 @@ func TestLoadSimMode(t *testing.T) {
 		t.Error("an unknown mode was accepted")
 	}
 }
+
+func TestLoadCozyLifeIP(t *testing.T) {
+	values := map[string]string{"DATABASE_URL": testURL, "JWT_SECRET": testSecret}
+	for value, ok := range map[string]bool{
+		"": true, "192.168.1.20": true, "172.20.10.5": true,
+		"8.8.8.8": false, "127.0.0.1": false, "169.254.169.254": false, "bulb.local": false,
+	} {
+		values["COZYLIFE_IP"] = value
+		if _, err := Load(env(values)); (err == nil) != ok {
+			t.Errorf("%q: got %v", value, err)
+		}
+	}
+}

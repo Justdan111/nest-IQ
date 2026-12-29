@@ -42,6 +42,8 @@ services:
       JWT_SECRET: local-development-only-not-a-real-secret
       # silent or offline make the simulated devices fail on purpose.
       SIM_MODE: ${SIM_MODE:-normal}
+      # Address of a real CozyLife light on the same Wi-Fi, if you have one.
+      COZYLIFE_IP: ${COZYLIFE_IP:-}
     ports:
       # Open to the local network so a phone on the same Wi-Fi can reach it.
       - "8080:8080"

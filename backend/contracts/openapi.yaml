@@ -201,8 +201,16 @@ paths:
               additionalProperties: false
               required: [capability, value]
               properties:
-                capability: { type: string, enum: [power] }
-                value: { type: boolean }
+                capability: { type: string, enum: [power, brightness, target_temp, mode] }
+                value:
+                  description: >-
+                    `power` true or false; `brightness` 1 to 100, which also
+                    switches the light on; `target_temp` 16 to 30 °C; `mode` one
+                    of the device's `options.mode`.
+                  oneOf:
+                    - { type: boolean }
+                    - { type: integer }
+                    - { type: string }
       responses:
         "202":
           description: Accepted.
@@ -293,17 +301,26 @@ components:
       description: One key for each capability the device has.
       properties:
         power: { type: boolean }
+        brightness: { type: integer, minimum: 1, maximum: 100 }
+        target_temp: { type: integer, minimum: 16, maximum: 30, description: In °C. }
+        mode: { $ref: "#/components/schemas/AcMode" }
+    AcMode: { type: string, enum: [cool, heat, fan, auto] }
     Device:
       type: object
-      required: [id, home_id, type, name, capabilities, state, online, version]
+      required: [id, home_id, type, name, capabilities, options, state, online, version]
       properties:
         id: { type: string, format: uuid }
         home_id: { type: string, format: uuid }
-        type: { type: string, enum: [light] }
+        type: { type: string, enum: [light, ac] }
         name: { type: string }
         capabilities:
           type: array
           items: { type: string }
+        options:
+          type: object
+          description: The choices this device offers.
+          properties:
+            mode: { type: array, items: { $ref: "#/components/schemas/AcMode" } }
         state: { $ref: "#/components/schemas/DeviceState" }
         online:
           type: boolean

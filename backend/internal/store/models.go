@@ -44,6 +44,7 @@ type Device struct {
 	LastSeenAt   *time.Time
 	CreatedAt    time.Time
 	Version      int64
+	Options      json.RawMessage
 }
 
 type Home struct {

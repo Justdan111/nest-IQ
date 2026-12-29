@@ -25,8 +25,17 @@ func (s *Sim) Discover(context.Context) ([]Discovered, error) {
 		ExternalID:   "light-1",
 		Type:         "light",
 		Name:         "Lamp",
-		Capabilities: []string{"power"},
-		State:        map[string]json.RawMessage{"power": json.RawMessage("false")},
+		Capabilities: []string{"power", "brightness"},
+		State:        map[string]json.RawMessage{"power": json.RawMessage("false"), "brightness": json.RawMessage("100")},
+	}, {
+		ExternalID:   "ac-1",
+		Type:         "ac",
+		Name:         "Air conditioner",
+		Capabilities: []string{"power", "target_temp", "mode"},
+		Options:      map[string][]string{"mode": {"cool", "fan", "auto"}}, // like many real ones, no heating
+		State: map[string]json.RawMessage{
+			"power": json.RawMessage("false"), "target_temp": json.RawMessage("24"), "mode": json.RawMessage(`"cool"`),
+		},
 	}}, nil
 }
 
@@ -45,6 +54,9 @@ func (s *Sim) Execute(ctx context.Context, externalID string, c Command) error {
 	event := StateEvent{ExternalID: externalID, Online: s.mode != SimOffline}
 	if event.Online {
 		event.State = map[string]json.RawMessage{c.Capability: c.Value}
+		if c.Capability == "brightness" {
+			event.State["power"] = json.RawMessage("true") // like a real light
+		}
 	}
 	select {
 	case s.events <- event:

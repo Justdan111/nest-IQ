@@ -88,7 +88,7 @@ func setup(t *testing.T, execute func(context.Context, *fake, provider.Command) 
 	})
 
 	fx := &fixture{pool: pool, service: service, sent: sent, user: session.User.ID}
-	if err := pool.QueryRow(t.Context(), "SELECT id FROM devices").Scan(&fx.deviceID); err != nil {
+	if err := pool.QueryRow(t.Context(), "SELECT id FROM devices WHERE type = 'light'").Scan(&fx.deviceID); err != nil {
 		t.Fatal(err)
 	}
 	return fx
@@ -120,7 +120,7 @@ func TestCommandSucceeds(t *testing.T) {
 		t.Errorf("replied %+v", c)
 	}
 	state := fx.sent.next(t, "device.state")
-	if string(state.State) != `{"power": true}` && string(state.State) != `{"power":true}` || *state.DeviceID != fx.deviceID || state.Version != 2 {
+	if string(state.State) != `{"power": true, "brightness": 100}` || *state.DeviceID != fx.deviceID || state.Version != 2 {
 		t.Errorf("state event %s version %d", state.State, state.Version)
 	}
 	if r := fx.sent.next(t, "command.result"); r.Status != "done" || *r.CommandID != c.ID || r.Error != "" {
@@ -221,8 +221,12 @@ func TestOfflineThenBack(t *testing.T) {
 	// These two come from different goroutines, so either may be first.
 	got := map[string]realtime.Event{}
 	for range 2 {
-		e := <-fx.sent.events
-		got[e.Type] = e
+		select {
+		case e := <-fx.sent.events:
+			got[e.Type] = e
+		case <-time.After(5 * time.Second):
+			t.Fatalf("only got %v", got)
+		}
 	}
 	if e, ok := got["device.online"]; !ok || *e.Online {
 		t.Errorf("online event %+v", e)
@@ -259,7 +263,7 @@ func TestUnsupportedCommands(t *testing.T) {
 	fx := setup(t, works)
 	for name, tt := range map[string]struct{ capability, value string }{
 		"unknown capability":   {"locked", "false"},
-		"known, not on device": {"brightness", "50"},
+		"known, not on device": {"target_temp", "20"},
 		"wrong type":           {"power", `"on"`},
 		"null":                 {"power", "null"},
 		"number":               {"power", "1"},
@@ -299,5 +303,57 @@ func TestShutdownWaitsForRunningCommands(t *testing.T) {
 	fx.service.Shutdown(t.Context())
 	if status, _ := fx.status(t, c.ID); status != "done" {
 		t.Errorf("saved as %s", status)
+	}
+}
+
+// The simulator's AC, all the way through.
+func TestAirConditioner(t *testing.T) {
+	fx := setup(t, nil)
+	fx.service.newProvider = func(string) (provider.Provider, error) { return provider.NewSim(provider.SimNormal), nil }
+	if err := fx.pool.QueryRow(t.Context(), "SELECT id FROM devices WHERE type = 'ac'").Scan(&fx.deviceID); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []provider.Command{
+		{Capability: "target_temp", Value: json.RawMessage("19")},
+		{Capability: "mode", Value: json.RawMessage(`"fan"`)},
+	} {
+		if _, err := fx.service.Send(t.Context(), fx.user, fx.deviceID, c.Capability, c.Capability, c.Value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fx.sent.next(t, "device.state")
+	fx.sent.next(t, "command.result")
+	last := fx.sent.next(t, "device.state")
+	var state struct {
+		Power      bool
+		TargetTemp int `json:"target_temp"`
+		Mode       string
+	}
+	json.Unmarshal(last.State, &state)
+	if state.Power || state.TargetTemp != 19 || state.Mode != "fan" { // setting it up does not switch it on
+		t.Errorf("got %s", last.State)
+	}
+	if r := fx.sent.next(t, "command.result"); r.Status != "done" {
+		t.Errorf("result %+v", r)
+	}
+	if _, err := fx.service.Send(t.Context(), fx.user, fx.deviceID, "heat", "mode", json.RawMessage(`"heat"`)); !errors.Is(err, ErrUnsupported) {
+		t.Errorf("a mode it does not have: got %v", err)
+	}
+}
+
+// A real light changed by hand must show up before anyone uses the app.
+func TestListenHearsRealDevicesFirst(t *testing.T) {
+	fx := setup(t, works)
+	if _, err := fx.pool.Exec(t.Context(), "UPDATE connections SET provider = 'cozylife'"); err != nil {
+		t.Fatal(err)
+	}
+	brand := &fake{events: make(chan provider.StateEvent, 1)}
+	fx.service.newProvider = func(string) (provider.Provider, error) { return brand, nil }
+	if err := fx.service.Listen(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	brand.report(provider.Command{Capability: "power", Value: json.RawMessage("true")})
+	if e := fx.sent.next(t, "device.state"); *e.DeviceID != fx.deviceID {
+		t.Errorf("got %+v", e)
 	}
 }

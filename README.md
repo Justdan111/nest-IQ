@@ -2,7 +2,7 @@
 
 A smart home app: see your home, switch devices, and watch every phone stay in step. It has a mobile app built with Expo and an API written in Go.
 
-> **Work in progress.** Accounts and one simulated light work end to end. Rooms, scenes, statistics and cameras are designed screens with sample data for now.
+> **Work in progress.** Accounts, a simulated light and air conditioner, and a real CozyLife light on your home Wi-Fi work end to end. Rooms, scenes, statistics and cameras are designed screens with sample data for now.
 
 ## What works today
 
@@ -11,14 +11,14 @@ A smart home app: see your home, switch devices, and watch every phone stay in s
 - Every phone signed in to the same home sees the change within about a second.
 - The app reconnects by itself after losing the server or returning from the background.
 
-The light is simulated, so you need no hardware. It can also fail on purpose: see [Try the failures](#try-the-failures).
+The light and air conditioner are simulated, so you need no hardware. To add a real CozyLife light, see the [API README](backend/README.md). It can also fail on purpose: see [Try the failures](#try-the-failures).
 
 ## How it fits together
 
 ```mermaid
 flowchart LR
   A[Phone A] -- "1. command (HTTPS)" --> API[Go API]
-  API -- "2. pass it on" --> P["Provider (simulated light)"]
+  API -- "2. pass it on" --> P["Provider (simulated or CozyLife)"]
   P -- "3. new state" --> API
   API -- "4. live update (WebSocket)" --> A
   API -- "4. live update (WebSocket)" --> B[Phone B]
@@ -56,7 +56,7 @@ npx expo run:ios               # or: npx expo run:android
 
 The first build takes a while. After that, `npx expo start --dev-client` is enough until a native module changes.
 
-**3. Create an account** in the app. It comes with a home and a light called "Lamp". Sign in to the same account on a second phone or simulator to see them stay in step.
+**3. Create an account** in the app. It comes with a home, a light called "Lamp" and an air conditioner. Sign in to the same account on a second phone or simulator to see them stay in step.
 
 During development the app looks for the API on the computer running Expo, so a phone must be on the same Wi-Fi. To use another address, set `EXPO_PUBLIC_API_URL`. If the app can't connect, open `nestiq:///status` on the phone to check the server.
 

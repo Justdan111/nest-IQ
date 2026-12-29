@@ -96,7 +96,7 @@ func (s *system) person(email string) person {
 	p.home = homes.Homes[0].ID
 	var devices struct{ Devices []struct{ ID string } }
 	_, body = s.call("GET", "/v1/homes/"+p.home+"/devices", p.AccessToken, "")
-	if err := json.Unmarshal([]byte(body), &devices); err != nil || len(devices.Devices) != 1 {
+	if err := json.Unmarshal([]byte(body), &devices); err != nil || len(devices.Devices) != 2 {
 		s.t.Fatalf("devices: %s", body)
 	}
 	p.light = devices.Devices[0].ID

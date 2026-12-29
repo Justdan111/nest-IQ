@@ -4,7 +4,7 @@ import { authRequest } from '@/src/lib/session';
 jest.mock('@/src/lib/session', () => ({ authRequest: jest.fn() }));
 
 const lamp = (over: Partial<Device> = {}): Device => ({
-  id: 'd1', home_id: 'h1', type: 'light', name: 'Lamp', capabilities: ['power'],
+  id: 'd1', home_id: 'h1', type: 'light', name: 'Lamp', capabilities: ['power'], options: {},
   state: { power: false }, online: true, version: 3, ...over,
 });
 

@@ -106,7 +106,7 @@ func (q *Queries) GetCommandByKey(ctx context.Context, arg GetCommandByKeyParams
 }
 
 const getDeviceForUser = `-- name: GetDeviceForUser :one
-SELECT d.id, d.home_id, d.connection_id, d.external_id, d.capabilities, c.provider
+SELECT d.id, d.home_id, d.connection_id, d.external_id, d.capabilities, d.options, c.provider
 FROM devices d
 JOIN home_members m ON m.home_id = d.home_id
 JOIN connections c ON c.id = d.connection_id
@@ -124,6 +124,7 @@ type GetDeviceForUserRow struct {
 	ConnectionID uuid.UUID
 	ExternalID   string
 	Capabilities json.RawMessage
+	Options      json.RawMessage
 	Provider     string
 }
 
@@ -136,6 +137,7 @@ func (q *Queries) GetDeviceForUser(ctx context.Context, arg GetDeviceForUserPara
 		&i.ConnectionID,
 		&i.ExternalID,
 		&i.Capabilities,
+		&i.Options,
 		&i.Provider,
 	)
 	return i, err
@@ -143,7 +145,7 @@ func (q *Queries) GetDeviceForUser(ctx context.Context, arg GetDeviceForUserPara
 
 const listDevices = `-- name: ListDevices :many
 
-SELECT d.id, d.home_id, d.type, d.name, d.capabilities, d.state, d.online, d.version
+SELECT d.id, d.home_id, d.type, d.name, d.capabilities, d.options, d.state, d.online, d.version
 FROM devices d JOIN home_members m ON m.home_id = d.home_id
 WHERE d.home_id = $1 AND m.user_id = $2
 ORDER BY d.id
@@ -160,6 +162,7 @@ type ListDevicesRow struct {
 	Type         string
 	Name         string
 	Capabilities json.RawMessage
+	Options      json.RawMessage
 	State        json.RawMessage
 	Online       bool
 	Version      int64
@@ -182,6 +185,7 @@ func (q *Queries) ListDevices(ctx context.Context, arg ListDevicesParams) ([]Lis
 			&i.Type,
 			&i.Name,
 			&i.Capabilities,
+			&i.Options,
 			&i.State,
 			&i.Online,
 			&i.Version,

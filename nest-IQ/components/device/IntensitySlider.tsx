@@ -16,6 +16,10 @@ const THUMB_SIZE = 22;
 type Props = {
   value: number;
   onChange: (value: number) => void;
+  /** Called once, when the finger lifts. */
+  onRelease?: (value: number) => void;
+  /** What it adjusts, for screen readers. */
+  label?: string;
   min?: number;
   max?: number;
 };
@@ -24,7 +28,7 @@ type Props = {
  * Custom 0–100 slider used by the Light control screen's intensity row. Built
  * on Reanimated + gesture-handler to avoid pulling in another dependency.
  */
-export function IntensitySlider({ value, onChange, min = 0, max = 100 }: Props) {
+export function IntensitySlider({ value, onChange, onRelease, label = 'Intensity', min = 0, max = 100 }: Props) {
   const { colors } = useTheme();
   const [trackWidth, setTrackWidth] = useState(0);
   const offset = useSharedValue(0);
@@ -41,15 +45,22 @@ export function IntensitySlider({ value, onChange, min = 0, max = 100 }: Props) 
     const usable = Math.max(0, trackWidth - THUMB_SIZE);
     const pct = (value - min) / (max - min);
     offset.value = withTiming(clampOffset(pct * usable), { duration: 80 });
-  }, [value, trackWidth, min, max]);
+  });
 
-  const reportValue = (next: number) => {
+  const valueAt = (at: number) => {
     const usable = Math.max(1, trackWidth - THUMB_SIZE);
-    const pct = next / usable;
-    onChange(Math.round(min + pct * (max - min)));
+    return Math.round(min + (at / usable) * (max - min));
+  };
+  const reportValue = (at: number) => onChange(valueAt(at));
+  const reportRelease = (at: number) => onRelease?.(valueAt(at));
+  const step = (by: number) => {
+    const next = Math.min(max, Math.max(min, value + by));
+    onChange(next);
+    onRelease?.(next);
   };
 
   const pan = Gesture.Pan()
+    .hitSlop(12) // 22 wide plus 12 on both sides is over the 44 point minimum
     .onBegin(() => {
       start.set(offset.get());
     })
@@ -57,6 +68,9 @@ export function IntensitySlider({ value, onChange, min = 0, max = 100 }: Props) 
       const next = clampOffset(start.value + e.translationX);
       offset.set(next);
       runOnJS(reportValue)(next);
+    })
+    .onEnd(() => {
+      runOnJS(reportRelease)(offset.get());
     });
 
   const fillStyle = useAnimatedStyle(() => ({
@@ -70,6 +84,12 @@ export function IntensitySlider({ value, onChange, min = 0, max = 100 }: Props) 
     <View
       onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
       style={{ height: THUMB_SIZE + 8, justifyContent: 'center' }}
+      accessible
+      accessibilityRole="adjustable"
+      accessibilityLabel={label}
+      accessibilityValue={{ min, max, now: value, text: `${value}%` }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 10 : -10)}
     >
       <View
         style={{
