@@ -46,12 +46,12 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 
 	identity, err := h.authenticate(conn)
 	if err != nil {
-		conn.Close(CloseUnauthorized, "unauthorized")
+		hangUp(conn, CloseUnauthorized, "unauthorized")
 		return
 	}
 	c, ok := h.hub.add(identity)
 	if !ok {
-		conn.Close(websocket.StatusTryAgainLater, "try again later")
+		hangUp(conn, websocket.StatusTryAgainLater, "try again later")
 		return
 	}
 	defer h.hub.remove(c)
@@ -63,11 +63,11 @@ func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	cancel()
 	if err != nil {
 		h.logger.Error("check session for socket", "error", err)
-		conn.Close(websocket.StatusInternalError, "try again later")
+		hangUp(conn, websocket.StatusInternalError, "try again later")
 		return
 	}
 	if !active {
-		conn.Close(CloseUnauthorized, "signed out")
+		hangUp(conn, CloseUnauthorized, "signed out")
 		return
 	}
 
@@ -123,15 +123,27 @@ func (h *Handler) pump(conn *websocket.Conn, c *client) {
 				return
 			}
 		case <-c.done:
-			conn.Close(c.code, c.reason)
+			hangUp(conn, c.code, c.reason)
 			return
 		case <-expired.C:
-			conn.Close(CloseUnauthorized, "token expired")
+			hangUp(conn, CloseUnauthorized, "token expired")
 			return
 		case <-left.Done():
 			return
 		}
 	}
+}
+
+// hangUp says goodbye in an ordinary message before the real close. Some
+// hosting proxies drop the close code, and the phone would only notice about
+// 20 seconds later that the connection had ended.
+func hangUp(conn *websocket.Conn, code websocket.StatusCode, reason string) {
+	message, err := json.Marshal(Event{Type: "closing", Code: int(code)})
+	if err != nil {
+		panic(err) // Event is always valid JSON, so this is a bug
+	}
+	_ = write(conn, message) // if this fails, the phone has already gone
+	conn.Close(code, reason)
 }
 
 func write(conn *websocket.Conn, message []byte) error {

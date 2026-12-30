@@ -192,7 +192,7 @@ export interface paths {
         };
         /**
          * Live updates over a WebSocket.
-         * @description Send `ClientAuth` as the first message within 5 seconds. The server then sends `LiveEvent` messages, starting with `ready`. Fetch the devices after `ready`, so nothing is missed in between. The server closes with code 4401 when the token is invalid, expired or signed out: refresh the session, then reconnect.
+         * @description Send `ClientAuth` as the first message within 5 seconds. The server then sends `LiveEvent` messages, starting with `ready`. Fetch the devices after `ready`, so nothing is missed in between. The server says `closing` just before it ends the connection, with the same code as the close itself, because some proxies lose that code. Code 4401 means the token is invalid, expired or signed out: refresh the session, then reconnect. After any other code, wait a little and reconnect.
          */
         get: operations["openLiveUpdates"];
         put?: never;
@@ -257,7 +257,7 @@ export interface components {
             /** @description An access token. */
             token: string;
         };
-        LiveEvent: components["schemas"]["ReadyEvent"] | components["schemas"]["DeviceStateEvent"] | components["schemas"]["DeviceOnlineEvent"] | components["schemas"]["CommandResultEvent"];
+        LiveEvent: components["schemas"]["ReadyEvent"] | components["schemas"]["DeviceStateEvent"] | components["schemas"]["DeviceOnlineEvent"] | components["schemas"]["CommandResultEvent"] | components["schemas"]["ClosingEvent"];
         ReadyEvent: {
             /** @constant */
             type: "ready";
@@ -288,6 +288,12 @@ export interface components {
             /** @enum {string} */
             status: "done" | "failed";
             error?: components["schemas"]["CommandError"];
+        };
+        ClosingEvent: {
+            /** @constant */
+            type: "closing";
+            /** @description The WebSocket close code that follows. */
+            code: number;
         };
         Session: {
             user: components["schemas"]["User"];

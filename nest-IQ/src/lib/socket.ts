@@ -73,9 +73,14 @@ export function openSocket({ getToken, onEvent, onConnected }: Options) {
         clearTimeout(timer);
         onConnected(true);
       }
+      // Comes before the real close, which some hosting proxies pass on late
+      // and without its code.
+      if (event.type === 'closing') return ended(event.code);
       onEvent(event);
     };
-    ws.onclose = ({ code }) => {
+    ws.onclose = ({ code }) => ended(code);
+
+    function ended(code?: number) {
       if (mine !== latest) return;
       drop();
       if (code === UNAUTHORIZED) {
@@ -84,7 +89,7 @@ export function openSocket({ getToken, onEvent, onConnected }: Options) {
         if (ready) return void connect();
       }
       retryLater();
-    };
+    }
   }
 
   void connect();

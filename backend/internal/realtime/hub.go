@@ -30,6 +30,7 @@ type Event struct {
 	Version   int64           `json:"version,omitempty"`
 	Status    string          `json:"status,omitempty"`
 	Error     string          `json:"error,omitempty"`
+	Code      int             `json:"code,omitempty"`
 }
 
 // client is one connected phone.
