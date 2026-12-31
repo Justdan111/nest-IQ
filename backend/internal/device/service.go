@@ -118,7 +118,11 @@ func (s *Service) Send(ctx context.Context, userID, deviceID uuid.UUID, key, cap
 	if err := json.Unmarshal(device.Capabilities, &capabilities); err != nil {
 		return Command{}, fmt.Errorf("read capabilities: %w", err)
 	}
-	value, err = validate(capabilities, capability, value)
+	var options map[string][]string
+	if err := json.Unmarshal(device.Options, &options); err != nil {
+		return Command{}, fmt.Errorf("read options: %w", err)
+	}
+	value, err = validate(capabilities, options, capability, value)
 	if err != nil {
 		return Command{}, err
 	}
@@ -168,6 +172,21 @@ func (s *Service) repeated(ctx context.Context, userID, deviceID uuid.UUID, key 
 		reply.Error = *first.Error
 	}
 	return reply, nil
+}
+
+// Listen starts hearing from every real device, so that changes made outside
+// the app show up before anyone has sent a command.
+func (s *Service) Listen(ctx context.Context) error {
+	connections, err := s.queries.ListRealConnections(ctx)
+	if err != nil {
+		return fmt.Errorf("list connections: %w", err)
+	}
+	for _, c := range connections {
+		if _, err := s.connect(c.ID, c.Provider); err != nil {
+			s.logger.Error("connect", "connection_id", c.ID, "provider", c.Provider, "error", err)
+		}
+	}
+	return nil
 }
 
 // connect returns the connection's provider, and starts listening to it the

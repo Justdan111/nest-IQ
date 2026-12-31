@@ -2,13 +2,13 @@
 -- looks exactly like one that does not exist.
 
 -- name: ListDevices :many
-SELECT d.id, d.home_id, d.type, d.name, d.capabilities, d.state, d.online, d.version
+SELECT d.id, d.home_id, d.type, d.name, d.capabilities, d.options, d.state, d.online, d.version
 FROM devices d JOIN home_members m ON m.home_id = d.home_id
 WHERE d.home_id = @home_id AND m.user_id = @user_id
 ORDER BY d.id;
 
 -- name: GetDeviceForUser :one
-SELECT d.id, d.home_id, d.connection_id, d.external_id, d.capabilities, c.provider
+SELECT d.id, d.home_id, d.connection_id, d.external_id, d.capabilities, d.options, c.provider
 FROM devices d
 JOIN home_members m ON m.home_id = d.home_id
 JOIN connections c ON c.id = d.connection_id

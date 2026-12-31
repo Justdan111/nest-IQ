@@ -27,6 +27,7 @@ type Discovered struct {
 	Type         string
 	Name         string
 	Capabilities []string
+	Options      map[string][]string // for example the modes an AC has
 	State        map[string]json.RawMessage
 }
 

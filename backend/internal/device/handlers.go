@@ -40,6 +40,7 @@ type deviceResponse struct {
 	Type         string          `json:"type"`
 	Name         string          `json:"name"`
 	Capabilities json.RawMessage `json:"capabilities"`
+	Options      json.RawMessage `json:"options"`
 	State        json.RawMessage `json:"state"`
 	Online       bool            `json:"online"`
 	Version      int64           `json:"version"`

@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { getAccessToken } from '@/src/lib/session';
 import { openSocket, type LiveEvent } from '@/src/lib/socket';
 import { DEVICES_KEY, forgetNews, remember, withNews, type Device } from './devices';
-import { cancelPower, onCommandResult, setOnSilence } from './power';
+import { cancelChanges, onCommandResult, setOnSilence } from './commands';
 
 export const useLive = create<{ connected: boolean }>()(() => ({ connected: false }));
 
@@ -33,11 +33,11 @@ export function startLiveUpdates(queryClient: QueryClient) {
     onConnected: (connected) => useLive.setState({ connected }),
   });
 
-  setOnSilence(({ deviceId, value, version }) => {
+  setOnSilence(({ deviceId, capability, value, version }) => {
     // The connection may be dead without knowing it, so start a new one.
     socket.reconnect();
     const device = queryClient.getQueryData<Device[]>(DEVICES_KEY)?.find((d) => d.id === deviceId);
-    return !!device && device.version > version && device.state.power === value;
+    return !!device && device.version > version && device.state[capability] === value;
   });
 
   // The system closes connections of apps in the background without telling us.
@@ -56,7 +56,7 @@ export function startLiveUpdates(queryClient: QueryClient) {
     appState.remove();
     socket.close();
     setOnSilence(() => false);
-    cancelPower();
+    cancelChanges();
     forgetNews();
     queryClient.clear(); // the next account must not see this one's home
   };

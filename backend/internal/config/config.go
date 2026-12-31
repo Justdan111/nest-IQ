@@ -4,6 +4,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net/netip"
 	"strconv"
 
 	"nestiq/backend/internal/provider"
@@ -16,6 +17,9 @@ type Config struct {
 	SimMode     provider.SimMode
 	// ClientIPHeader is where the hosting proxy puts the caller's address.
 	ClientIPHeader string
+	// CozyLifeIP is the light's address on the home network. Only for an API
+	// that runs at home: a server on the internet cannot reach it.
+	CozyLifeIP string
 }
 
 // Load takes a lookup function instead of calling os.Getenv itself, so tests
@@ -26,6 +30,7 @@ func Load(getenv func(string) string) (Config, error) {
 		DatabaseURL:    getenv("DATABASE_URL"),
 		JWTSecret:      getenv("JWT_SECRET"),
 		ClientIPHeader: getenv("CLIENT_IP_HEADER"),
+		CozyLifeIP:     getenv("COZYLIFE_IP"),
 	}
 
 	if cfg.DatabaseURL == "" {
@@ -40,6 +45,11 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("PORT must be a number from 1 to 65535, got %q", value)
 		}
 		cfg.Port = port
+	}
+	if cfg.CozyLifeIP != "" {
+		if ip, err := netip.ParseAddr(cfg.CozyLifeIP); err != nil || !ip.IsPrivate() {
+			return Config{}, fmt.Errorf("COZYLIFE_IP must be a home network address like 192.168.1.20, got %q", cfg.CozyLifeIP)
+		}
 	}
 	cfg.SimMode = provider.SimNormal
 	if value := getenv("SIM_MODE"); value != "" {

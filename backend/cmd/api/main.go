@@ -17,6 +17,7 @@ import (
 	"nestiq/backend/db"
 	"nestiq/backend/internal/auth"
 	"nestiq/backend/internal/config"
+	"nestiq/backend/internal/connection"
 	"nestiq/backend/internal/device"
 	"nestiq/backend/internal/home"
 	"nestiq/backend/internal/httpapi"
@@ -31,12 +32,15 @@ const shutdownTimeout = 10 * time.Second
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	command := run
-	if len(os.Args) > 1 {
-		if len(os.Args) > 2 || os.Args[1] != "migrate" {
-			logger.Error("usage: api [migrate]")
-			os.Exit(2)
-		}
+	switch args := os.Args[1:]; {
+	case len(args) == 0:
+	case len(args) == 1 && args[0] == "migrate":
 		command = migrate
+	case len(args) == 2 && args[0] == "add-light":
+		command = func(logger *slog.Logger) error { return addLight(logger, args[1]) }
+	default:
+		logger.Error("usage: api [migrate | add-light <account email>]")
+		os.Exit(2)
 	}
 	if err := command(logger); err != nil {
 		logger.Error("api stopped", "error", err)
@@ -79,10 +83,13 @@ func run(logger *slog.Logger) error {
 		if name == "sim" {
 			return provider.NewSim(cfg.SimMode), nil
 		}
+		if name == "cozylife" && cfg.CozyLifeIP != "" {
+			return provider.NewCozyLife(cfg.CozyLifeIP), nil
+		}
 		return nil, fmt.Errorf("unknown provider %q", name)
 	})
 	accountRoutes := auth.NewHandler(logger, accounts, web.ClientIP(cfg.ClientIPHeader))
-	go failInterruptedCommands(ctx, logger, devices, time.Now())
+	go startDevices(ctx, logger, devices, time.Now())
 
 	server := &http.Server{
 		Addr: fmt.Sprintf(":%d", cfg.Port),
@@ -154,15 +161,45 @@ func migrate(logger *slog.Logger) error {
 	return nil
 }
 
-// failInterruptedCommands keeps trying, because the database may start later
-// than the API.
-func failInterruptedCommands(ctx context.Context, logger *slog.Logger, devices *device.Service, startedAt time.Time) {
+// addLight links the CozyLife light at COZYLIFE_IP to an account's home. It is
+// a command rather than an API route, so nobody on the internet can make the
+// server connect to an address they choose.
+func addLight(logger *slog.Logger, email string) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("load config: %w", err)
+	}
+	if cfg.CozyLifeIP == "" {
+		return errors.New("COZYLIFE_IP is required")
+	}
+	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return fmt.Errorf("create database pool: %w", err)
+	}
+	defer pool.Close()
+	devices, err := connection.AddToAccount(ctx, pool, email, "cozylife", provider.NewCozyLife(cfg.CozyLifeIP))
+	if err != nil {
+		return err
+	}
+	for _, d := range devices {
+		logger.Info("added", "name", d.Name, "capabilities", d.Capabilities)
+	}
+	return nil
+}
+
+// startDevices keeps trying, because the database may start later than the API.
+func startDevices(ctx context.Context, logger *slog.Logger, devices *device.Service, startedAt time.Time) {
 	for {
 		err := devices.FailInterrupted(ctx, startedAt)
+		if err == nil {
+			err = devices.Listen(ctx)
+		}
 		if err == nil || ctx.Err() != nil {
 			return
 		}
-		logger.Warn("could not fail interrupted commands, will retry", "error", err)
+		logger.Warn("could not start devices, will retry", "error", err)
 		select {
 		case <-time.After(5 * time.Second):
 		case <-ctx.Done():

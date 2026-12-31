@@ -44,8 +44,8 @@ func (q *Queries) CreateConnection(ctx context.Context, arg CreateConnectionPara
 }
 
 const createDevice = `-- name: CreateDevice :exec
-INSERT INTO devices (home_id, connection_id, external_id, type, name, capabilities, state)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO devices (home_id, connection_id, external_id, type, name, capabilities, options, state)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type CreateDeviceParams struct {
@@ -55,6 +55,7 @@ type CreateDeviceParams struct {
 	Type         string
 	Name         string
 	Capabilities json.RawMessage
+	Options      json.RawMessage
 	State        json.RawMessage
 }
 
@@ -66,6 +67,7 @@ func (q *Queries) CreateDevice(ctx context.Context, arg CreateDeviceParams) erro
 		arg.Type,
 		arg.Name,
 		arg.Capabilities,
+		arg.Options,
 		arg.State,
 	)
 	return err
@@ -85,6 +87,22 @@ func (q *Queries) CreateHome(ctx context.Context, arg CreateHomeParams) (uuid.UU
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const hasConnection = `-- name: HasConnection :one
+SELECT EXISTS (SELECT 1 FROM connections WHERE home_id = $1 AND provider = $2)
+`
+
+type HasConnectionParams struct {
+	HomeID   uuid.UUID
+	Provider string
+}
+
+func (q *Queries) HasConnection(ctx context.Context, arg HasConnectionParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasConnection, arg.HomeID, arg.Provider)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const isHomeMember = `-- name: IsHomeMember :one
@@ -156,6 +174,36 @@ func (q *Queries) ListHomes(ctx context.Context, userID uuid.UUID) ([]ListHomesR
 			&i.Timezone,
 			&i.Role,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRealConnections = `-- name: ListRealConnections :many
+SELECT id, provider FROM connections WHERE provider <> 'sim'
+`
+
+type ListRealConnectionsRow struct {
+	ID       uuid.UUID
+	Provider string
+}
+
+// Simulated devices never change by themselves, so nobody needs to listen.
+func (q *Queries) ListRealConnections(ctx context.Context) ([]ListRealConnectionsRow, error) {
+	rows, err := q.db.Query(ctx, listRealConnections)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRealConnectionsRow
+	for rows.Next() {
+		var i ListRealConnectionsRow
+		if err := rows.Scan(&i.ID, &i.Provider); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

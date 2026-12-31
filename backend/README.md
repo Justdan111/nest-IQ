@@ -16,6 +16,16 @@ docker compose down               # add -v to also delete the local database
 
 `CLIENT_IP_HEADER` names the header in which the hosting proxy puts the caller's address, such as `CF-Connecting-IP` on Render. Rate limits depend on it. Leave it empty when there is no proxy, and set it only if the proxy replaces whatever the caller sent.
 
+`COZYLIFE_IP` is the address of a real CozyLife light, for an API running at home on the same Wi-Fi. Leave it empty on a hosted API. To link the light to an account and start using it:
+
+```sh
+export COZYLIFE_IP=192.168.1.20
+docker compose run --rm api /api add-light you@example.com
+docker compose up -d
+```
+
+If `add-light` says the device is offline although the light works, a Docker network may be using the same addresses as your Wi-Fi. This happens on an iPhone hotspot (`172.20.10.x`). Compare with `docker network ls -q | xargs docker network inspect -f '{{.Name}} {{(index .IPAM.Config 0).Subnet}}'`, or run the API without Docker: `docker compose stop api`, then `go run ./cmd/api` with the same settings.
+
 `/api migrate` applies the migrations built into the program, then exits. The Docker image does this each time it starts. For a deployed API, make the secret with `openssl rand -hex 32`.
 
 ## Tests
